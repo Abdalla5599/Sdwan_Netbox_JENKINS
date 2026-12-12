@@ -20,6 +20,21 @@ pipeline {
             }
         }
 
+        stage('NetBox Read-Only Inventory Verification') {
+            steps {
+                withCredentials([
+                    string(
+                        credentialsId: 'netbox-api-token',
+                        variable: 'NETBOX_TOKEN'
+                    )
+                ]) {
+                    sh '''
+                        /var/jenkins_home/venvs/sdwan/bin/python netbox_readonly_check.py
+                    '''
+                }
+            }
+        }
+
         stage('vManage Device Inventory') {
             steps {
                 withCredentials([

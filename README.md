@@ -1,5 +1,4 @@
 # SD-WAN AI Configuration Risk Assessment
-Webhook automatic trigger test.
 
 An AI-assisted configuration risk assessment MVP for Cisco SD-WAN environments, integrating vManage operational data, local Ollama inference, Pydantic validation, and Jenkins automation.
 

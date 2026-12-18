@@ -15,3 +15,7 @@ inventory_manifest2.json
 .DS_Store
 Thumbs.db
 .idea/
+
+# Local runtime evidence - review before publishing
+bgp_datasets/
+logs/

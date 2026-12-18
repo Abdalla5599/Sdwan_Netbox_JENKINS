@@ -14,15 +14,19 @@ class OllamaClient:
         self.base_url = os.getenv("OLLAMA_BASE_URL")
         self.model = os.getenv("OLLAMA_MODEL")
 
-    def ask(self, prompt):
+    def ask(self, prompt, format_schema=None):
 
         url = f"{self.base_url}/api/generate"
+
 
         payload = {
             "model": self.model,
             "prompt": prompt,
-            "stream": False
+            "stream": False,
+            "options": {"temperature": 0, "seed": 42},
+            "format": format_schema if format_schema is not None else "json"
         }
+
 
         data = json.dumps(payload).encode("utf-8")
 

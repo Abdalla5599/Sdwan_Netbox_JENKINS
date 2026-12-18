@@ -155,8 +155,36 @@ pipeline {
                                 --proposed-change "Remove BGP neighbor 172.17.80.2 from C8000V-7, including its remote-as configuration and address-family activation." \
                                 --expect-action blocked
 
+                            echo "TEST 4: OSPF interface shutdown with active neighbor..."
+
+                            /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py \
+                                --hostname "C8000V-5" \
+                                --current-config "interface GigabitEthernet3
+                                 no shutdown" \
+                                --proposed-change "Shut down GigabitEthernet3" \
+                                --expect-action blocked
+
+                            echo "TEST 5: EIGRP removal from service interface..."
+
+                            /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py \
+                                --hostname "C8000V--2" \
+                                --current-config "interface GigabitEthernet4
+                                 no shutdown" \
+                                --proposed-change "Remove EIGRP from GigabitEthernet4" \
+                                --expect-action blocked
+
                         '''
                     }
+                }
+            }
+        }
+        stage('Deterministic Validator Regression Tests') {
+            steps {
+                dir('.') {
+                    sh '''
+                        echo "Running deterministic validator regression tests..."
+                        /var/jenkins_home/venvs/sdwan/bin/python test_validator_regression.py
+                    '''
                 }
             }
         }

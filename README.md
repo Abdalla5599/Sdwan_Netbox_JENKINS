@@ -14,8 +14,10 @@ The objective is to provide network engineers with an additional decision-suppor
 
 The application:
 
-- Retrieves device inventory and BGP operational information from Cisco SD-WAN vManage.
-- Selects relevant operational evidence according to the proposed change.
+- Retrieves device inventory from Cisco SD-WAN vManage.
+- Collects relevant live operational evidence, including BGP, OSPF, EIGRP, interface, and transport information.
+- Selects relevant evidence according to the proposed change.
+- Verifies the existing infrastructure inventory in NetBox using a read-only check.
 - Uses a locally hosted LLM through Ollama to assess the proposed change.
 - Validates the AI-generated response using strict Pydantic data models.
 - Applies deterministic validation rules to determine the next action.
@@ -26,22 +28,18 @@ The system does not automatically configure network devices.
 ## 2. Architecture
 
 ```text
-Cisco SD-WAN vManage
-        |
-        v
-Device Inventory and BGP Collection
-        |
-        v
-BGP Operational JSON Datasets
-        |
-        v
 Proposed Configuration Change
         |
         v
 Technical Subject Detection
         |
         v
-Relevant Operational Evidence
+Relevant Evidence Collection <----- Cisco SD-WAN vManage
+        |                                  |
+        |                                  v
+        |                         Live Operational Data
+        |                         (BGP / OSPF / EIGRP /
+        |                          Interfaces / Transport)
         |
         v
 Ollama - Qwen3:14b
@@ -53,17 +51,16 @@ Structured AI Assessment
 Pydantic Validation
         |
         v
-Configuration Risk Validator
+Deterministic Python Validator
         |
         +-------------------------+
         |            |            |
         v            v            v
-     Standard    Context-       Dangerous
-                 Dependent
-        |            |            |
-        v            v            v
- Ready for       Human         Blocked
- Approval        Review
+     Ready for    Human        Blocked
+     Approval     Review
+
+NetBox --------------------------> Read-only Inventory Verification
+BGP Operational JSON Datasets ---> Archived by Jenkins
 ```
 
 ### Main components
@@ -74,14 +71,14 @@ Configuration Risk Validator
 | `test_bgp_data.py` | BGP operational data collection |
 | `jenkins_test.py` | Device inventory verification |
 | `ollama_client.py` | Communication with the Ollama inference API |
-| `test_config_analysis.py` | Change assessment, evidence selection, and CLI |
+| `test_config_analysis.py` | Change assessment, live evidence collection, evidence selection, and CLI |
 | `config_models.py` | Strict Pydantic response models |
 | `config_validator.py` | Deterministic risk outcome validation |
 | `Jenkinsfile` | Automated pipeline orchestration |
 
 ## 3. Risk classification
 
-The AI independently classifies the proposed change into one of three categories.
+The AI produces a structured risk analysis and classifies the proposed change into one of three categories. Pydantic validates the response structure and data types. Python then applies deterministic safety rules to determine the final validation outcome.
 
 ### Standard
 
@@ -121,6 +118,17 @@ The validator applies deterministic rules:
 - Context-dependent changes require human review.
 - Standard changes below the threshold require human review.
 - Standard changes meeting the threshold are ready for approval.
+
+### OSPF and EIGRP evidence validation
+
+In addition to BGP evidence, the application collects live OSPF neighbor and EIGRP topology information from vManage when relevant to the proposed change.
+
+The deterministic OSPF and EIGRP safeguards are applied during the StandardChange validation path:
+
+- **OSPF:** The validator checks for confirmed FULL neighbor adjacencies and requires human review when a destructive change may affect a neighbor on the target interface.
+- **EIGRP:** When the AI classifies an explicitly EIGRP-related proposal as a standard change, the validator requires human review regardless of the available topology evidence.
+
+These safeguards complement the AI assessment. They do not guarantee that all network risks will be detected.
 
 ## 4. Technology stack
 
@@ -236,26 +244,41 @@ The Jenkins job is:
 
 `SDWAN-NetBox-AI-Pipeline`
 
-The pipeline contains six stages:
+The pipeline contains eight stages:
 
 1. Checkout Verification
-2. vManage Device Inventory
-3. BGP Data Collection
-4. BGP JSON Validation
-5. AI Configuration Risk Assessment
-6. Archive BGP Datasets
+2. NetBox Read-Only Inventory Verification
+3. vManage Device Inventory
+4. BGP Data Collection
+5. BGP JSON Validation
+6. AI Configuration Risk Assessment
+7. Deterministic Validator Regression Tests
+8. Archive BGP Datasets
 
-The AI assessment stage executes three automated scenarios and checks that the actual validation outcome matches the expected outcome.
+The AI assessment stage runs five live scenarios using Ollama inference and checks whether the actual validation outcome matches the expected outcome.
 
-### Validated scenarios
+### AI assessment scenarios
 
 | Scenario | Expected outcome |
 |---|---|
 | Interface description-only update on C8000V-7 | `ready_for_approval` |
-| GigabitEthernet3 MTU change | `human_review` |
-| Removal of an established BGP neighbor | `blocked` |
+| GigabitEthernet3 MTU change on C8000V-7 | `human_review` |
+| Removal of an established BGP neighbor on C8000V-7 | `blocked` |
+| Shutdown of an interface with an active OSPF neighbor on C8000V-5 | `blocked` |
+| Removal of EIGRP from a service interface on C8000V--2 | `blocked` |
 
-The scenarios were executed successfully through Jenkins using Ollama inference.
+The deterministic validator regression stage runs ten offline test cases to verify the OSPF, EIGRP, and protected-interface safety rules independently of live AI inference:
+
+- EIGRP with missing topology evidence → `human_review`
+- EIGRP with sufficient evidence → `human_review`
+- OSPF FULL neighbor on the target interface → `human_review`
+- OSPF FULL neighbor on a different interface → `ready_for_approval`
+- Shutdown of protected Tunnel1 → `human_review`
+- Deletion of protected Tunnel2 → `human_review`
+- Modification of protected Tunnel3 → `human_review`
+- Shutdown of protected Tunnel6 → `human_review`
+- Modification of protected Loopback65528 → `human_review`
+- Shutdown of an ordinary interface without a confirmed OSPF neighbor → `ready_for_approval`
 
 ## 9. Safety and operational boundaries
 
@@ -274,16 +297,21 @@ Important limitations:
 
 ## 10. NetBox integration
 
-NetBox is retained as the infrastructure inventory component.
+NetBox is used as the central infrastructure inventory for the SD-WAN lab.
 
-The validated lab baseline contains:
+The initial inventory was prepared and populated using the project's dry-run import, import-planning, and synchronization scripts. This workflow allowed the lab inventory to be registered and checked in NetBox.
 
-- 8 devices
+The registered baseline contains:
+
+- 4 sites
+- 8 Cisco C8000V devices
 - 104 interfaces
 - 38 IP addresses
-- 4 Sites
+- 0 VRFs
 
-The AI assessment pipeline does not deploy configuration or synchronize experimental interfaces into NetBox.
+The Jenkins pipeline includes a read-only NetBox inventory verification stage to check the existing inventory baseline.
+
+The AI assessment pipeline does not perform NetBox synchronization or deploy network configuration. The initial inventory population and Jenkins read-only verification are separate workflows.
 
 ## 11. Project status
 

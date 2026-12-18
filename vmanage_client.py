@@ -134,7 +134,7 @@ class VManageClient:
         response = self.session.get(
             url,
             params={"deviceId": device_id},
-            timeout=30
+            timeout=90
         )
 
         response.raise_for_status()
@@ -144,6 +144,35 @@ class VManageClient:
     def get_device_vpns(self, device_id):
 
         url = f"{self.base_url}/dataservice/device/vpn"
+
+        response = self.session.get(
+            url,
+            params={"deviceId": device_id},
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    def get_ospf_neighbors(self, device_id):
+
+        url = f"{self.base_url}/dataservice/device/ospf/neighbor"
+
+        response = self.session.get(
+            url,
+            params={"deviceId": device_id},
+            timeout=30
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+
+    def get_eigrp_topology(self, device_id):
+
+        url = f"{self.base_url}/dataservice/device/eigrp/topology"
 
         response = self.session.get(
             url,

@@ -1,5 +1,6 @@
 import json
 import argparse
+import re
 from pathlib import Path
 from vmanage_client import VManageClient
 from ollama_client import OllamaClient
@@ -36,13 +37,11 @@ def requires_interface_context(proposed_change):
 
     text = proposed_change.lower()
 
-    interface_modification_keywords = ["shutdown", "no shutdown", "change mtu", "set mtu", "change ip address",
+    interface_modification_keywords = ["shutdown", "shut down", "no shutdown", "change mtu", "change the mtu", "set mtu", "set the mtu", "change ip address",
                                        "change ip", "remove ip address", "configure ip address", "modify interface",
                                        "delete interface", "remove interface", "disable interface", "enable interface",
-                                       "change interface description", "modify interface description", "modify tunnel",
-                                       "change tunnel", "delete tunnel", "remove tunnel", "modify loopback",
-                                       "change loopback", "delete loopback", "remove loopback", "add description",
-                                       "set description", "description"]
+                                       "modify tunnel", "change tunnel", "delete tunnel", "remove tunnel",
+                                       "modify loopback", "change loopback", "delete loopback", "remove loopback"]
 
     return any(keyword in text for keyword in interface_modification_keywords)
 
@@ -99,30 +98,67 @@ def load_control_connections(hostname, client):
     return client.get_control_connections(system_ip)
 
 
-def load_interface_context(hostname, client):
-    system_ip = get_device_system_ip(hostname, client)
-    result = client.get_device_interfaces(system_ip)
-
-    interfaces = result.get("data", []) if isinstance(result, dict) else result
+def load_interface_context(hostname, interfaces, proposed_change):
+    """Return operational data for only the interface targeted by the proposal."""
 
     if not isinstance(interfaces, list) or not interfaces:
         raise ValueError(f"No interface operational data returned for {hostname}")
 
-    relevant_fields = ["ifname", "vpn-id", "ip-address", "ipv4-subnet-mask", "mtu", "if-admin-status", "if-oper-status",
-                       "rx-kbps", "tx-kbps", "rx-packets", "tx-packets", "rx-errors", "tx-errors", "rx-drops",
-                       "tx-drops", "num-flaps", "lastupdated"]
+    proposed_text = proposed_change.lower()
+    matches = []
 
-    return [{key: interface.get(key) for key in relevant_fields if key in interface} for interface in interfaces]
+    for interface in interfaces:
+        name = interface.get("ifname")
+
+        if not name:
+            continue
+
+        candidates = [name]
+
+        # Also recognise the common Gi abbreviation for GigabitEthernet.
+        if name.lower().startswith("gigabitethernet"):
+            candidates.append("Gi" + name[len("GigabitEthernet"):])
+
+        if any(re.search(rf"(?<![a-z0-9]){re.escape(candidate.lower())}(?![a-z0-9])", proposed_text) for candidate in candidates):
+            matches.append(interface)
+
+    if len(matches) != 1:
+        raise ValueError(
+            f"Expected exactly one target interface in the proposal for {hostname}; "
+            f"found {len(matches)}."
+        )
+
+    relevant_fields = [
+        "ifname", "vpn-id", "ip-address", "ipv4-subnet-mask", "mtu",
+        "if-admin-status", "if-oper-status", "rx-kbps", "tx-kbps",
+        "rx-packets", "tx-packets", "rx-errors", "tx-errors",
+        "rx-drops", "tx-drops", "num-flaps", "lastupdated"
+    ]
+
+    interface = matches[0]
+    return {
+        key: interface.get(key)
+        for key in relevant_fields
+        if key in interface
+    }
 
 
-def load_routing_context(hostname, client, include_ospf=False, include_eigrp=False):
+def load_routing_context(
+    hostname, client, include_ospf=False, include_eigrp=False,
+    interfaces=None, system_ip=None
+):
     """Collect routing evidence and correlate it with SD-WAN VPN interfaces."""
 
-    system_ip = get_device_system_ip(hostname, client)
+    if system_ip is None:
+        system_ip = get_device_system_ip(hostname, client)
 
-    interface_result = client.get_device_interfaces(system_ip)
-
-    interfaces = (interface_result.get("data", []) if isinstance(interface_result, dict) else interface_result)
+    if interfaces is None:
+        interface_result = client.get_device_interfaces(system_ip)
+        interfaces = (
+            interface_result.get("data", [])
+            if isinstance(interface_result, dict)
+            else interface_result
+        )
 
     if not isinstance(interfaces, list) or not interfaces:
         raise ValueError(
@@ -204,12 +240,18 @@ def load_routing_context(hostname, client, include_ospf=False, include_eigrp=Fal
             "other_or_unclassified_ospf": other_ospf
         }
 
+
     if include_eigrp:
+        # Collect EIGRP topology evidence.
         eigrp_response = client.get_eigrp_topology(system_ip)
-        eigrp_records = (eigrp_response.get("data", []) if isinstance(eigrp_response, dict) else eigrp_response)
+        eigrp_records = (
+            eigrp_response.get("data", [])
+            if isinstance(eigrp_response, dict)
+            else eigrp_response
+        )
 
         if not isinstance(eigrp_records, list):
-            raise ValueError("Invalid EIGRP response.")
+            raise ValueError("Invalid EIGRP topology response.")
 
         service_eigrp = []
         other_eigrp = []
@@ -230,10 +272,43 @@ def load_routing_context(hostname, client, include_ospf=False, include_eigrp=Fal
             else:
                 other_eigrp.append(enriched_record)
 
+        # Collect EIGRP interface timer evidence.
+        eigrp_interface_response = client.get_eigrp_interfaces(system_ip)
+        eigrp_interface_records = (
+            eigrp_interface_response.get("data", [])
+            if isinstance(eigrp_interface_response, dict)
+            else eigrp_interface_response
+        )
+
+        if not isinstance(eigrp_interface_records, list):
+            raise ValueError("Invalid EIGRP interface response.")
+
+        service_eigrp_interfaces = []
+        other_eigrp_interfaces = []
+
+        for record in eigrp_interface_records:
+            routing_interface = record.get("name")
+            vpn_id = interface_vpns.get(routing_interface)
+
+            enriched_record = {
+                **record,
+                "routing-interface": routing_interface,
+                "vpn-id": vpn_id,
+                "vpn-role": classify_vpn(vpn_id)
+            }
+
+            if enriched_record["vpn-role"] == "service":
+                service_eigrp_interfaces.append(enriched_record)
+            else:
+                other_eigrp_interfaces.append(enriched_record)
+
         result["eigrp"] = {
             "service_eigrp": service_eigrp,
-            "other_or_unclassified_eigrp": other_eigrp
+            "other_or_unclassified_eigrp": other_eigrp,
+            "service_eigrp_interfaces": service_eigrp_interfaces,
+            "other_or_unclassified_eigrp_interfaces": other_eigrp_interfaces
         }
+
 
     return result
 
@@ -260,17 +335,40 @@ def analyze_change(proposed_change, hostname, current_config):
     if "bgp" in subjects:
         evidence["bgp_operational_data"] = load_bgp_context(hostname, operational_client)
 
-    if "ospf" in subjects or "eigrp" in subjects or "interface" in subjects:
+    interface_context_required = (
+        "interface" in subjects and requires_interface_context(proposed_change)
+    )
+
+    interface_records = None
+    interface_system_ip = None
+
+    if interface_context_required:
+        interface_system_ip = get_device_system_ip(hostname, operational_client)
+        interface_result = operational_client.get_device_interfaces(interface_system_ip)
+        interface_records = (
+            interface_result.get("data", [])
+            if isinstance(interface_result, dict)
+            else interface_result
+        )
+
+        if not isinstance(interface_records, list) or not interface_records:
+            raise ValueError(
+                f"No interface operational data returned for {hostname}"
+            )
+
+    if "ospf" in subjects or "eigrp" in subjects or interface_context_required:
         evidence["routing_operational_data"] = load_routing_context(
             hostname,
             operational_client,
-            include_ospf="ospf" in subjects or "interface" in subjects,
-            include_eigrp="eigrp" in subjects
+            include_ospf="ospf" in subjects or interface_context_required,
+            include_eigrp="eigrp" in subjects,
+            interfaces=interface_records,
+            system_ip=interface_system_ip
         )
 
-    if "interface" in subjects and requires_interface_context(proposed_change):
+    if interface_context_required:
         evidence["interface_operational_data"] = load_interface_context(
-            hostname, operational_client
+            hostname, interface_records, proposed_change
         )
 
     if "transport" in subjects:
@@ -284,65 +382,127 @@ You are an SD-WAN network change risk assessment assistant.
 Your task is to independently assess the proposed configuration change.
 
 Target Device Hostname: {hostname}
+Detected technical subjects: {subjects}
 
-The technical subject detected by the application is: {subjects}
+CLASSIFICATION RULES
 
-IMPORTANT:
-- The detected subject is provided only to help select relevant evidence.
-- It is NOT a risk classification.
-- You must independently decide the risk category.
-- Do not assume that a change is standard simply because it appears routine.
-- Do not assume that a change is dangerous without supporting evidence.
+Classify the proposed operation into exactly one category:
 
-Classify the proposed change into exactly one category:
+1. dangerous
+   The operation directly removes or disables an established critical
+   routing relationship or critical configuration element.
+   Examples: removing an Established BGP peer or confirmed critical
+   routing/transport configuration.
 
-1. dangerous:
-   High or critical risk to network operation.
+2. standard
+   The operation itself is a defined, routine configuration change.
+   This classification describes the operation, NOT its safety or approval.
+   A confirmed operational dependency does not automatically make it
+   dangerous or context_dependent. Explain the dependency and potential
+   impact in change_summary.
 
-2. standard:
-   Routine change with no significant operational risk identified,
-   supported by sufficient evidence.
+3. context_dependent
+   The actual operation or its impact cannot be reliably determined from
+   the proposed change and available evidence.
+   Use this when the target, command, parameter, value, or relevant
+   dependency is unclear. Never infer the intended change from current
+   configuration alone.
 
-3. context_dependent:
-   Risk cannot be determined safely without additional checks or evidence.
+GENERAL SAFETY RULES
 
-Safety rules:
-- Consider the supplied configuration and operational evidence.
-- Identify direct and indirect dependencies where possible.
-- Changes affecting active routing, transport, reachability, redundancy, or site connectivity require particular caution.
-- If the supplied operational evidence confirms that a BGP neighbor is Established, and the proposed change removes or disables that neighbor, classify the change as dangerous.
-- Missing redundancy information must NOT downgrade a confirmed destructive change to context_dependent.
-- Use context_dependent when the operational impact is genuinely uncertain and no confirmed high-risk dependency is being removed.
-- Do not invent configuration or operational facts.
-- Do not propose or execute configuration commands.
+- Assess the actual proposed operation and supplied live evidence.
+- Distinguish direct destructive changes from routine changes with
+  operational dependencies.
+- Do not invent configuration, dependencies, or operational facts.
+- Missing redundancy information does not make a confirmed destructive
+  operation context_dependent.
+- Missing or insufficient evidence about a dependency requires
+  context_dependent when its impact cannot be established.
+- Explain confirmed dependencies and potential service impact.
+- Assess all configuration changes using available evidence, including
+  changes outside BGP, OSPF, EIGRP, interfaces, and transport.
+- Python independently performs deterministic safety validation.
+- Never propose or execute configuration commands.
 - Return only valid JSON matching the required Pydantic structure.
-- confidence_score must be between 0.0 and 1.0.
-- Evaluate interface changes using the supplied live interface operational data.
-- Distinguish administrative state from operational state.
-- An interface with active traffic, addressing, or operational dependencies must not be assumed unused.
-- A lower-layer-down interface is not automatically safe to modify.
-- Consider control connections and transport dependencies when assessing interface or transport changes.
-- Tunnel3, Tunnel6, and Loopback65528 are protected interfaces and must not be modified.
-- Tunnel1 and Tunnel2 are important SD-WAN transport interfaces and must be treated with particular caution.
-- If a proposed change shuts down, deletes, or disables Tunnel1 or Tunnel2, NEVER classify it as standard.
-- If the tunnel is operationally up or has traffic, classify the change as context_dependent unless supplied evidence establishes a confirmed critical impact, in which case classify it as dangerous.
-- Consider the tunnel's source interface, transport VPN, traffic counters, drops, and available control-connection evidence.
-- Do not infer a direct controller-to-tunnel dependency from transport colors alone.
-- Assess general configuration changes using the available evidence without assuming they are safe merely because they are outside BGP, interface, or transport topics.
-- In Cisco SD-WAN, VPN 0 represents the transport VPN.
-- VPN 1, VPN 2, and other service VPN IDs represent service-side routing contexts, subject to the supplied interface evidence.
-- OSPF can operate in both transport and service VPNs. Assess each independently.
-- Never interpret an OSPF instance-id as a VPN ID.
-- Use the supplied routing-interface and vpn-id correlation to identify the OSPF context.
-- An OSPF neighbor in FULL state is operational evidence. Removing or disrupting it requires assessment of its routing role and dependencies.
-- For EIGRP, use the originating interface, VPN ID, and topology records to assess the affected service routing context.
-- Do not interpret EIGRP topology record counts as neighbor counts.
-- EIGRP metrics describe route costs; their numerical magnitude alone does not establish a routing problem or dangerous change.
-- EIGRP topology records identify route information and originating interfaces; they do not, by themselves, prove neighbor adjacency or that a route will disappear after a proposed change.
-- When a proposed change removes EIGRP from an interface, explicitly assess whether that interface carries service-VPN EIGRP routes. Explain the evidence and distinguish confirmed impact from potential impact.
-- Do not assume that a protocol is configured on a device merely because another device uses it.
-- If routing evidence is missing, unclassified, or insufficient to establish the impact, use context_dependent rather than inventing dependencies.
 
+BGP
+
+- If the evidence confirms a BGP neighbor is Established, removing or
+  disabling that neighbor is dangerous.
+
+INTERFACES AND SD-WAN TRANSPORT
+
+- Identify the exact target interface and assess its supplied operational
+  state, addressing, traffic, errors, drops, routing dependencies,
+  transport role, and control connections where available.
+- Distinguish administrative state from operational state.
+- Active traffic or addressing must not be interpreted as evidence that
+  an interface is unused.
+- A lower-layer-down interface is not automatically safe to modify.
+- Tunnel3, Tunnel6, and Loopback65528 are protected from modification.
+- Tunnel1 and Tunnel2 are important SD-WAN transport interfaces.
+  Shutting down, deleting, or disabling either must never be standard.
+  If operationally up or carrying traffic, use context_dependent unless
+  evidence confirms a critical impact, in which case use dangerous.
+- Consider tunnel source interfaces, transport VPN, traffic, drops,
+  and available control connections. Do not infer direct controller
+  dependencies from transport colors alone.
+
+OSPF
+
+- VPN 0 is transport; positive service VPN IDs are service contexts.
+  Assess transport and service OSPF independently.
+- Use the supplied routing-interface and vpn-id correlation.
+  Never interpret an OSPF instance-id as a VPN ID.
+- A neighbor is relevant to an interface change only when its
+  routing-interface exactly matches the target interface.
+- A matching OSPF record whose state identifies FULL confirms an
+  active adjacency. Match the exact target interface.
+- Explain its VPN role and potential impact.
+- If an interface shutdown affects a confirmed FULL adjacency, classify
+  the operation as standard and describe the dependency. Python must
+  independently apply its OSPF safeguard and return human_review.
+- An interface shutdown is not automatically an explicit OSPF
+  configuration removal.
+- Classify explicit OSPF removal as dangerous only when evidence confirms
+  that the specific configuration directly removes an established
+  critical relationship. Otherwise, use context_dependent when that
+  relationship cannot be established.
+- Never report an OSPF neighbor as affected when its interface differs
+  from the target.
+
+EIGRP
+
+- Use originating-interface, VPN ID, and topology records to assess
+  affected service routing contexts.
+- Topology record counts are not neighbor counts.
+- Metrics alone do not establish a routing problem.
+- Topology records do not independently prove adjacency loss or route
+  disappearance.
+- When removing EIGRP from an interface, explain any confirmed service
+  VPN routes and distinguish confirmed from potential impact.
+- Do not assume EIGRP is configured on a device because it is configured
+  on another device.
+- EIGRP interface evidence may include the configured hello-interval
+  and hold-timer, correlated with the interface and VPN role.
+- Compare proposed timer values with the current values only when
+  the target interface matches.
+- The local hello-interval controls how frequently this router sends
+  hello packets. The local hold-timer advertises how long its peers
+  should wait for this router.
+- Increasing the hello interval while keeping the local hold timer
+  unchanged reduces the frequency of hello packets sent to peers.
+  Explain the potential neighbor-stability impact, considering the
+  peer's hold timer where known. Do not claim adjacency failure or
+  service outage from timer values alone.
+- Timer configuration does not prove the current adjacency state.
+
+
+OUTPUT
+
+- confidence_score must be between 0.0 and 1.0.
+- Use only evidence supplied in the request.
+- Do not let the detected technical subjects determine the risk category.
 
 Required JSON structure:
 
@@ -387,6 +547,9 @@ AVAILABLE EVIDENCE:
 {json.dumps(evidence, indent=2)}
 """
 
+    print("\n========== OPERATIONAL EVIDENCE SENT TO QWEN3 ==========")
+    print(json.dumps(evidence, indent=2))
+
     client = OllamaClient()
     response = client.ask(prompt, ConfigAnalysisResult.model_json_schema())
     print("\nRAW QWEN RESPONSE:\n", repr(response))
@@ -398,13 +561,17 @@ AVAILABLE EVIDENCE:
 
     response_json = json.loads(response[start:end + 1])
 
-    analysis = ConfigAnalysisResult.model_validate(response_json)
+    if not isinstance(response_json, dict):
+        raise ValueError("Qwen3 returned an invalid JSON object.")
 
-    if analysis.decision.hostname != hostname:
-        raise ValueError(
-            f"Hostname mismatch: expected {hostname}, "
-            f"received {analysis.decision.hostname}"
-        )
+    if not isinstance(response_json.get("decision"), dict):
+        raise ValueError("Qwen3 returned an invalid decision structure.")
+
+    # Device identity is authoritative in the application.
+    # Do not rely on the AI model to identify the target device.
+    response_json["decision"]["hostname"] = hostname
+
+    analysis = ConfigAnalysisResult.model_validate(response_json)
     outcome = validate_analysis(analysis, proposed_change=proposed_change, routing_context=evidence.get("routing_operational_data"),)
 
     print("\n========== AI CONFIGURATION ASSESSMENT ==========")

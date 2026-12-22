@@ -135,6 +135,70 @@ def targets_active_ospf_neighbor(proposed_change: str, routing_context: dict | N
 
 
 
+
+def targets_interface_shutdown_with_active_ospf_neighbor(proposed_change: str, routing_context: dict | None,) -> bool:
+    """Detect interface shutdowns affecting a FULL OSPF neighbor on that interface."""
+
+    if not isinstance(routing_context, dict):
+        return False
+
+    # Explicit OSPF configuration changes must retain the DangerousConfig policy.
+    if re.search(r"\bospf\b", proposed_change, re.IGNORECASE):
+        return False
+
+    # This exception applies only to interface shutdown/disable operations.
+    if not re.search(
+        r"\b(?:shutdown|shut\s+down|disable)\b",
+        proposed_change,
+        re.IGNORECASE,
+    ):
+        return False
+
+    interface_match = re.search(
+        r"\b(?:gigabitethernet|gi)\s*[\d/]+",
+        proposed_change,
+        re.IGNORECASE,
+    )
+
+    if not interface_match:
+        return False
+
+    target_interface = re.sub(r"\s+", "", interface_match.group(0)).lower()
+
+    if target_interface.startswith("gi") and not target_interface.startswith("gigabitethernet"):
+        target_interface = "gigabitethernet" + target_interface[2:]
+
+    ospf_data = routing_context.get("ospf")
+    if not isinstance(ospf_data, dict):
+        return False
+
+    neighbor_groups = (
+        "transport_ospf",
+        "service_ospf",
+        "other_or_unclassified_ospf",
+    )
+
+    for group in neighbor_groups:
+        for neighbor in ospf_data.get(group, []):
+            if not isinstance(neighbor, dict):
+                continue
+
+            state = str(neighbor.get("state", "")).lower()
+            neighbor_interface = re.sub(
+                r"\s+",
+                "",
+                str(neighbor.get("routing-interface", "")).lower(),
+            )
+
+            if (
+                state.endswith("full")
+                and neighbor_interface == target_interface
+            ):
+                return True
+
+    return False
+
+
 def requires_eigrp_human_review(proposed_change: str) -> bool:
     """Require human review for all EIGRP-related standard changes."""
 
@@ -178,6 +242,21 @@ def validate_analysis(result: ConfigAnalysisResult, threshold: float | None = No
             reason=(
                 "Deterministic safety rule: shutdown, deletion, or "
                 "disabling of Tunnel1/Tunnel2 requires human review."
+            ),
+        )
+
+    if targets_interface_shutdown_with_active_ospf_neighbor(
+        proposed_change, routing_context
+    ):
+        return ValidationOutcome(
+            action="human_review",
+            hostname=decision.hostname,
+            category="context_dependent",
+            confidence_score=decision.confidence_score,
+            threshold=confidence_limit,
+            reason=(
+                "Deterministic safety rule: the target interface has a "
+                "confirmed FULL OSPF neighbor. Human review is required."
             ),
         )
 

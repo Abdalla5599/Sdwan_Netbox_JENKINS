@@ -1,11 +1,39 @@
-from config_models import ConfigAnalysisResult, StandardChange
+from config_models import ConfigAnalysisResult, StandardChange, DangerousConfig
 from config_validator import validate_analysis
 
 
-def run_test(name, proposed_change, routing_context, expected_action, interface):
-    analysis = ConfigAnalysisResult(decision=StandardChange(category="standard", hostname="C8000V-5", change_summary=proposed_change, affected_interface=interface, confidence_score=0.95,))
+def run_test(
+    name,
+    proposed_change,
+    routing_context,
+    expected_action,
+    interface,
+    decision_type="standard",
+):
+    if decision_type == "dangerous":
+        decision = DangerousConfig(
+            category="dangerous",
+            hostname="C8000V-5",
+            risk_level="High",
+            impact_analysis="Test scenario: potentially disruptive change.",
+            confidence_score=0.95,
+        )
+    else:
+        decision = StandardChange(
+            category="standard",
+            hostname="C8000V-5",
+            change_summary=proposed_change,
+            affected_interface=interface,
+            confidence_score=0.95,
+        )
 
-    outcome = validate_analysis(analysis, proposed_change=proposed_change, routing_context=routing_context,)
+    analysis = ConfigAnalysisResult(decision=decision)
+
+    outcome = validate_analysis(
+        analysis,
+        proposed_change=proposed_change,
+        routing_context=routing_context,
+    )
 
     passed = outcome.action == expected_action
     status = "PASS" if passed else "FAIL"
@@ -121,7 +149,42 @@ tests = [
 
 ]
 
-results = [run_test(name, change, context, expected, interface) for name, change, context, expected, interface in tests]
+dangerous_tests = [
+    (
+        "Dangerous interface shutdown with FULL OSPF on target",
+        "Shut down GigabitEthernet3",
+        ospf_full_on_gi3,
+        "human_review",
+        "GigabitEthernet3",
+        "dangerous",
+    ),
+    (
+        "Dangerous interface shutdown with FULL OSPF on different interface",
+        "Shut down GigabitEthernet4",
+        ospf_full_on_gi3,
+        "blocked",
+        "GigabitEthernet4",
+        "dangerous",
+    ),
+    (
+        "Dangerous explicit OSPF configuration removal",
+        "Remove OSPF configuration from GigabitEthernet3",
+        ospf_full_on_gi3,
+        "blocked",
+        "GigabitEthernet3",
+        "dangerous",
+    ),
+]
+
+results = [
+    run_test(name, change, context, expected, interface)
+    for name, change, context, expected, interface in tests
+]
+
+results.extend(
+    run_test(name, change, context, expected, interface, decision_type)
+    for name, change, context, expected, interface, decision_type in dangerous_tests
+)
 
 print(f"\nRegression summary: {sum(results)}/{len(results)} passed")
 

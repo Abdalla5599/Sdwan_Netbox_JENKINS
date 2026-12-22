@@ -1,3 +1,4 @@
+
 import os
 import requests
 from dotenv import load_dotenv
@@ -24,8 +25,6 @@ class VManageClient:
         self.session = requests.Session()
         self.session.verify = False
         self.authenticate()
-
-
 
     def authenticate(self):
 
@@ -111,7 +110,6 @@ class VManageClient:
 
         return response.json()
 
-
     def get_control_connections(self, device_id):
 
         url = f"{self.base_url}/dataservice/device/control/connections"
@@ -125,7 +123,6 @@ class VManageClient:
         response.raise_for_status()
 
         return response.json()
-
 
     def get_device_interfaces(self, device_id):
 
@@ -169,7 +166,6 @@ class VManageClient:
 
         return response.json()
 
-
     def get_eigrp_topology(self, device_id):
 
         url = f"{self.base_url}/dataservice/device/eigrp/topology"
@@ -177,7 +173,21 @@ class VManageClient:
         response = self.session.get(
             url,
             params={"deviceId": device_id},
-            timeout=30
+            timeout=90
+        )
+
+        response.raise_for_status()
+
+        return response.json()
+
+    def get_eigrp_interfaces(self, device_id):
+
+        url = f"{self.base_url}/dataservice/device/eigrp/interface"
+
+        response = self.session.get(
+            url,
+            params={"deviceId": device_id},
+            timeout=90
         )
 
         response.raise_for_status()

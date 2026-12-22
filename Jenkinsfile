@@ -162,7 +162,7 @@ pipeline {
                                 --current-config "interface GigabitEthernet3
                                  no shutdown" \
                                 --proposed-change "Shut down GigabitEthernet3" \
-                                --expect-action blocked
+                                --expect-action human_review
 
                             echo "TEST 5: EIGRP removal from service interface..."
 
@@ -171,7 +171,7 @@ pipeline {
                                 --current-config "interface GigabitEthernet4
                                  no shutdown" \
                                 --proposed-change "Remove EIGRP from GigabitEthernet4" \
-                                --expect-action blocked
+                                --expect-action human_review
 
                         '''
                     }

@@ -23,7 +23,12 @@ class OllamaClient:
             "model": self.model,
             "prompt": prompt,
             "stream": False,
-            "options": {"temperature": 0, "seed": 42},
+            "keep_alive": "30m",
+            "options": {
+                "temperature": 0,
+                "seed": 42,
+                "num_ctx": 8192
+            },
             "format": format_schema if format_schema is not None else "json"
         }
 

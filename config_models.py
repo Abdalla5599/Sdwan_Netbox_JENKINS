@@ -7,20 +7,22 @@ from typing import Literal, Optional, Union
 from pydantic import BaseModel, Field, ConfigDict
 
 class DangerousConfig(BaseModel):
-    """Represents a configuration change with a serious operational risk."""
+    """Represents an explicitly destructive operation affecting an established critical network relationship or configuration element."""
     model_config = ConfigDict(extra="forbid")
 
-    category: Literal["dangerous"] = Field(description="Identifies this proposal as a high-risk configuration change.")
+    category: Literal["dangerous"] = Field(
+        description="Identifies an operation that explicitly removes or disables an established critical routing relationship or critical configuration element."
+    )
     hostname: str = Field(description="Name of the network device being evaluated.")
     risk_level: Literal["High", "Critical"] = Field(description="Estimated severity of the possible service disruption.")
     impact_analysis: str = Field(description="Explanation of the network services or functions that could be affected.")
     confidence_score: float = Field(ge=0.0, le=1.0, description="AI confidence in this assessment, expressed between 0 and 1.")
 
 class StandardChange(BaseModel):
-    """Represents a routine change with no significant risk identified."""
+    """Represents a routine configuration operation; this does not certify that it is safe or approved."""
     model_config = ConfigDict(extra="forbid")
 
-    category: Literal["standard"] = Field(description="Identifies this proposal as a routine configuration change.")
+    category: Literal["standard"] = Field(description="Identifies the nature of the configuration operation, not its final safety or approval status.")
     hostname: str = Field(description="Name of the network device being evaluated.")
     change_summary: str = Field(description="Short explanation of the requested configuration update.")
     affected_interface: Optional[str] = Field(default=None, description="Interface involved in the change, when applicable.")

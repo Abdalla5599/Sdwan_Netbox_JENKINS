@@ -20,6 +20,32 @@ pipeline {
             }
         }
 
+        stage('Python Dependency Verification') {
+            steps {
+                sh '''
+                    echo "Installing pinned project dependencies..."
+
+                    /var/jenkins_home/venvs/sdwan/bin/python -m pip install --disable-pip-version-check -r requirements-jenkins.txt
+
+                    echo "Checking Python dependencies..."
+                    /var/jenkins_home/venvs/sdwan/bin/python -m pip check
+
+                    echo "Verifying NAPALM IOS driver..."
+                    /var/jenkins_home/venvs/sdwan/bin/python -c '
+import napalm
+from napalm import get_network_driver
+
+assert napalm.__version__ == "5.2.0", napalm.__version__
+driver = get_network_driver("ios")
+
+print("NAPALM version:", napalm.__version__)
+print("IOS driver:", driver.__name__)
+print("PASS: NAPALM dependency verification")
+'
+                '''
+            }
+        }
+
         stage('NetBox Read-Only Inventory Verification') {
             steps {
                 withCredentials([
@@ -164,16 +190,27 @@ pipeline {
                                 --proposed-change "Shut down GigabitEthernet3" \
                                 --expect-action human_review
 
-                            echo "TEST 5: EIGRP removal from service interface..."
-
-                            /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py \
-                                --hostname "C8000V--2" \
-                                --current-config "interface GigabitEthernet4
-                                 no shutdown" \
-                                --proposed-change "Remove EIGRP from GigabitEthernet4" \
-                                --expect-action human_review
-
                         '''
+                        withCredentials([
+                            usernamePassword(
+                                credentialsId: 'c8000v-ssh',
+                                usernameVariable: 'C8000V_SSH_USERNAME',
+                                passwordVariable: 'C8000V_SSH_PASSWORD'
+                            )
+                        ]) {
+                            withEnv(['C8000V_2_SSH_HOST=192.168.122.87']) {
+                                sh '''
+                                    echo "TEST 5: EIGRP removal from service interface..."
+
+                                    /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py \
+                                        --hostname "C8000V--2" \
+                                        --current-config "interface GigabitEthernet4
+                                     no shutdown" \
+                                        --proposed-change "Remove EIGRP from GigabitEthernet4" \
+                                        --expect-action human_review
+                                '''
+                            }
+                        }
                     }
                 }
             }

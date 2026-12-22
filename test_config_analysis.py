@@ -1,11 +1,20 @@
 import json
 import argparse
 import re
+import os
 from pathlib import Path
+
+from dotenv import load_dotenv
 from vmanage_client import VManageClient
 from ollama_client import OllamaClient
 from config_models import ConfigAnalysisResult
 from config_validator import validate_analysis
+from napalm_cli_collector import (
+    build_eigrp_neighbors_command,
+    collect_cli_evidence,
+    correlate_eigrp_neighbors,
+    normalize_interface_name,
+)
 
 DATASET_DIR = Path(__file__).parent / "bgp_datasets"
 
@@ -37,8 +46,9 @@ def requires_interface_context(proposed_change):
 
     text = proposed_change.lower()
 
-    interface_modification_keywords = ["shutdown", "shut down", "no shutdown", "change mtu", "change the mtu", "set mtu", "set the mtu", "change ip address",
-                                       "change ip", "remove ip address", "configure ip address", "modify interface",
+    interface_modification_keywords = ["shutdown", "shut down", "no shutdown", "remove eigrp from", "change mtu",
+                                       "change the mtu", "set mtu", "set the mtu", "change ip address", "change ip",
+                                       "remove ip address", "configure ip address", "modify interface",
                                        "delete interface", "remove interface", "disable interface", "enable interface",
                                        "modify tunnel", "change tunnel", "delete tunnel", "remove tunnel",
                                        "modify loopback", "change loopback", "delete loopback", "remove loopback"]
@@ -143,6 +153,12 @@ def load_interface_context(hostname, interfaces, proposed_change):
     }
 
 
+def normalized_interface_key(name):
+    if not isinstance(name, str) or not name.strip():
+        return None
+    return normalize_interface_name(name)
+
+
 def load_routing_context(
     hostname, client, include_ospf=False, include_eigrp=False,
     interfaces=None, system_ip=None
@@ -172,13 +188,15 @@ def load_routing_context(
         name = interface.get("ifname")
         vpn_id = interface.get("vpn-id")
 
-        if not name:
+        key = normalized_interface_key(name)
+
+        if key is None:
             continue
 
-        if name in interface_vpns and interface_vpns[name] != vpn_id:
-            interface_vpns[name] = None
+        if key in interface_vpns and interface_vpns[key] != vpn_id:
+            interface_vpns[key] = None
         else:
-            interface_vpns[name] = vpn_id
+            interface_vpns[key] = vpn_id
 
     result = {"hostname": hostname, "system_ip": system_ip}
 
@@ -218,7 +236,9 @@ def load_routing_context(
                 continue
 
             routing_interface = record.get("name")
-            vpn_id = interface_vpns.get(routing_interface)
+            vpn_id = interface_vpns.get(
+                normalized_interface_key(routing_interface)
+            )
 
             enriched_record = {
                 **record,
@@ -258,7 +278,9 @@ def load_routing_context(
 
         for record in eigrp_records:
             routing_interface = record.get("originating-interface")
-            vpn_id = interface_vpns.get(routing_interface)
+            vpn_id = interface_vpns.get(
+                normalized_interface_key(routing_interface)
+            )
 
             enriched_record = {
                 **record,
@@ -288,7 +310,9 @@ def load_routing_context(
 
         for record in eigrp_interface_records:
             routing_interface = record.get("name")
-            vpn_id = interface_vpns.get(routing_interface)
+            vpn_id = interface_vpns.get(
+                normalized_interface_key(routing_interface)
+            )
 
             enriched_record = {
                 **record,
@@ -311,6 +335,57 @@ def load_routing_context(
 
 
     return result
+
+def resolve_ssh_management_host(hostname):
+    """Resolve the device SSH management address from its hostname."""
+
+    match = re.fullmatch(
+        r"C8000V-{1,2}(\d+)",
+        hostname.strip(),
+        re.IGNORECASE,
+    )
+
+    if not match:
+        raise ValueError(
+            f"Unsupported C8000V hostname for SSH lookup: {hostname!r}"
+        )
+
+    env_name = f"C8000V_{match.group(1)}_SSH_HOST"
+
+    load_dotenv()
+    ssh_host = os.getenv(env_name)
+
+    if not ssh_host or not ssh_host.strip():
+        raise ValueError(
+            f"Missing {env_name} in .env; "
+            "cannot collect required EIGRP CLI evidence."
+        )
+
+    return ssh_host.strip()
+
+
+
+def filter_eigrp_evidence_by_interface(eigrp_evidence, target_interface):
+    """Keep EIGRP evidence associated with the target interface."""
+
+    target_key = normalized_interface_key(target_interface)
+
+    for key in (
+        "service_eigrp",
+        "other_or_unclassified_eigrp",
+        "service_eigrp_interfaces",
+        "other_or_unclassified_eigrp_interfaces",
+    ):
+        eigrp_evidence[key] = [
+            record
+            for record in eigrp_evidence[key]
+            if normalized_interface_key(
+                record.get("routing-interface")
+            ) == target_key
+        ]
+
+    return eigrp_evidence
+
 
 def analyze_change(proposed_change, hostname, current_config):
     subjects = detect_subjects(proposed_change)
@@ -356,6 +431,11 @@ def analyze_change(proposed_change, hostname, current_config):
                 f"No interface operational data returned for {hostname}"
             )
 
+    if interface_context_required:
+        evidence["interface_operational_data"] = load_interface_context(
+            hostname, interface_records, proposed_change
+        )
+
     if "ospf" in subjects or "eigrp" in subjects or interface_context_required:
         evidence["routing_operational_data"] = load_routing_context(
             hostname,
@@ -366,10 +446,52 @@ def analyze_change(proposed_change, hostname, current_config):
             system_ip=interface_system_ip
         )
 
-    if interface_context_required:
-        evidence["interface_operational_data"] = load_interface_context(
-            hostname, interface_records, proposed_change
+    # Keep only EIGRP evidence belonging to the exact target interface.
+    if "eigrp" in subjects and interface_context_required:
+        target_interface = evidence["interface_operational_data"]["ifname"]
+
+        eigrp_evidence = evidence["routing_operational_data"]["eigrp"]
+
+        filter_eigrp_evidence_by_interface(
+            eigrp_evidence,
+            target_interface,
         )
+
+    # Collect live EIGRP neighbors through NAPALM for a targeted
+    # EIGRP interface change. Keep this evidence separate from vManage.
+    if "eigrp" in subjects and interface_context_required:
+        interface_data = evidence["interface_operational_data"]
+        target_interface = interface_data["ifname"]
+        vpn_id = interface_data.get("vpn-id")
+
+        command = build_eigrp_neighbors_command(vpn_id)
+        ssh_host = resolve_ssh_management_host(hostname)
+
+        cli_result = collect_cli_evidence(
+            hostname,
+            ssh_host,
+            commands=[command],
+        )
+
+        raw_neighbor_output = cli_result["commands"][command]
+
+        neighbor_correlation = correlate_eigrp_neighbors(
+            raw_neighbor_output,
+            target_interface,
+        )
+
+        evidence["eigrp_cli_operational_data"] = {
+            **cli_result,
+            "target_interface": target_interface,
+            "target_vpn_id": str(vpn_id),
+            "neighbor_correlation": neighbor_correlation,
+            "scope_note": (
+                "The neighbor command is scoped to the target VPN. "
+                "Python parsed the neighbor table and correlated each "
+                "neighbor with the target interface using the explicit "
+                "CLI Interface column. The raw CLI output is retained."
+            ),
+        }
 
     if "transport" in subjects:
         evidence["control_connection_data"] = load_control_connections(
@@ -475,12 +597,45 @@ EIGRP
 
 - Use originating-interface, VPN ID, and topology records to assess
   affected service routing contexts.
+- NAPALM neighbor output, when supplied, shows the neighbors returned
+  for the specified service VPN at collection time.
+- Use the Python-generated neighbor_correlation result as the
+  deterministic interface match. Do not independently infer a match.
+- A correlation_status of matched means the CLI explicitly identified
+  one or more neighbors on the target interface.
+- A correlation_status of no_match means neighbors exist in the VPN,
+  but none were identified on the target interface.
+- A correlation_status of no_neighbors means the neighbor table
+  contained no neighbor rows. It does not prove EIGRP is unconfigured.
+- Do not treat a neighbor on another interface in the same VPN as an
+  adjacency on the target interface.
+- Do not infer that no EIGRP configuration exists merely because the
+  neighbor command returns no neighbors.
 - Topology record counts are not neighbor counts.
 - Metrics alone do not establish a routing problem.
-- Topology records do not independently prove adjacency loss or route
-  disappearance.
-- When removing EIGRP from an interface, explain any confirmed service
-  VPN routes and distinguish confirmed from potential impact.
+- Topology records identify routes associated with an originating
+  interface. They do not independently prove an established adjacency,
+  route withdrawal, or service outage.
+- When the proposed operation is to remove EIGRP from a clearly
+  identified interface, treat it as a defined configuration operation.
+- If the available evidence consists of EIGRP topology records and
+  interface timer data, classify the operation as standard unless
+  additional evidence confirms direct destruction of an established
+  critical routing relationship.
+- For this standard classification, explain the confirmed service VPN
+  routes associated with the target interface and describe route or
+  service disruption as potential impact, not a confirmed outcome.
+- Do not classify the operation as dangerous solely because topology
+  records list service routes on the target interface.
+- Do not invent route withdrawal, adjacency loss, or outage.
+- Python independently requires human review for every EIGRP-related
+  standard change. This classification does not mean the change is
+  approved or safe to execute.
+- Use dangerous only when evidence confirms that the specific operation
+  directly removes or disables an established critical routing
+  relationship.
+- If the target interface or actual operation cannot be determined,
+  use context_dependent.
 - Do not assume EIGRP is configured on a device because it is configured
   on another device.
 - EIGRP interface evidence may include the configured hello-interval

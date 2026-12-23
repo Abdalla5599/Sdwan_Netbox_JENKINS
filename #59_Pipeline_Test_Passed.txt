@@ -1,0 +1,1513 @@
+Started by GitHub push by Abdalla5599
+Obtained Jenkinsfile from git https://github.com/Abdalla5599/Sdwan_Netbox_JENKINS.git
+[Pipeline] Start of Pipeline
+[Pipeline] node
+Running on Jenkins in /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Declarative: Checkout SCM)
+[Pipeline] checkout
+Selected Git installation does not exist. Using Default
+The recommended git tool is: NONE
+using credential jenkins-sdwan-readonly
+ > git rev-parse --resolve-git-dir /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline/.git # timeout=10
+Fetching changes from the remote Git repository
+ > git config remote.origin.url https://github.com/Abdalla5599/Sdwan_Netbox_JENKINS.git # timeout=10
+Fetching upstream changes from https://github.com/Abdalla5599/Sdwan_Netbox_JENKINS.git
+ > git --version # timeout=10
+ > git --version # 'git version 2.47.3'
+using GIT_ASKPASS to set credentials SD-WAN repository read-only access
+ > git fetch --tags --force --progress -- https://github.com/Abdalla5599/Sdwan_Netbox_JENKINS.git +refs/heads/*:refs/remotes/origin/* # timeout=10
+ > git rev-parse refs/remotes/origin/publication/sdwan-ai-mvp-v1.0^{commit} # timeout=10
+Checking out Revision dbf887851008daea97b45668bdd03b86d558ad34 (refs/remotes/origin/publication/sdwan-ai-mvp-v1.0)
+ > git config core.sparsecheckout # timeout=10
+ > git checkout -f dbf887851008daea97b45668bdd03b86d558ad34 # timeout=10
+Commit message: "Clarify NetBox dry-run and read-only safeguards"
+ > git rev-list --no-walk 17abd48182ed97abc8765f4a0dc52c7654cc6ad7 # timeout=10
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] stage
+[Pipeline] { (Checkout Verification)
+[Pipeline] echo
+Starting SD-WAN NetBox pipeline
+[Pipeline] sh
++ echo Current directory:
+Current directory:
++ pwd
+/var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
++ echo Checking project directory:
+Checking project directory:
++ ls -la .
+total 236
+drwxr-xr-x 6 jenkins jenkins  4096 Dec 23 14:05 .
+drwxr-xr-x 4 jenkins jenkins  4096 Nov 24 13:57 ..
+drwxr-xr-x 8 jenkins jenkins  4096 Dec 23 14:05 .git
+-rw-r--r-- 1 jenkins jenkins   327 Dec 23 10:07 .gitignore
+-rw-r--r-- 1 jenkins jenkins  9807 Dec 22 12:03 Jenkinsfile
+drwxr-xr-x 3 jenkins jenkins  4096 Dec 12 02:05 PythonProject
+-rw-r--r-- 1 jenkins jenkins 27046 Dec 23 14:05 README.md
+drwxr-xr-x 2 jenkins jenkins  4096 Dec 23 01:48 __pycache__
+-rw-r--r-- 1 jenkins jenkins  3769 Dec 12 02:05 assign_sites.py
+drwxr-xr-x 2 jenkins jenkins  4096 Dec 12 02:05 bgp_datasets
+-rw-r--r-- 1 jenkins jenkins  3168 Dec 22 03:03 config_models.py
+-rw-r--r-- 1 jenkins jenkins 12888 Dec 23 01:47 config_validator.py
+-rw-r--r-- 1 jenkins jenkins   776 Dec 12 02:05 jenkins_test.py
+-rw-r--r-- 1 jenkins jenkins  7254 Dec 22 12:03 napalm_cli_collector.py
+-rw-r--r-- 1 jenkins jenkins  2079 Dec 12 02:05 netbox_dry_run.py
+-rw-r--r-- 1 jenkins jenkins  2060 Dec 12 02:05 netbox_dry_run_mod.py
+-rw-r--r-- 1 jenkins jenkins  6482 Dec 12 02:05 netbox_import_plan.py
+-rw-r--r-- 1 jenkins jenkins  1473 Dec 12 14:33 netbox_readonly_check.py
+-rw-r--r-- 1 jenkins jenkins 11430 Dec 12 02:05 netbox_sync.py
+-rw-r--r-- 1 jenkins jenkins  5693 Dec 12 02:05 netbox_update_fields.py
+-rw-r--r-- 1 jenkins jenkins  1336 Dec 23 01:47 ollama_client.py
+-rw-r--r-- 1 jenkins jenkins    14 Dec 22 12:03 requirements-jenkins.txt
+-rw-r--r-- 1 jenkins jenkins  1751 Dec 12 02:05 test_bgp_data.py
+-rw-r--r-- 1 jenkins jenkins 24227 Dec 23 01:47 test_config_analysis.py
+-rw-r--r-- 1 jenkins jenkins  8596 Dec 22 12:03 test_eigrp_napalm_integration.py
+-rw-r--r-- 1 jenkins jenkins  2397 Dec 22 12:03 test_eigrp_target_interface_filter.py
+-rw-r--r-- 1 jenkins jenkins 10189 Dec 22 12:03 test_napalm_cli_collector.py
+-rw-r--r-- 1 jenkins jenkins   178 Dec 12 02:05 test_ollama.py
+-rw-r--r-- 1 jenkins jenkins  1642 Dec 12 02:05 test_pyats.py
+-rw-r--r-- 1 jenkins jenkins  2801 Dec 22 12:03 test_routing_interface_normalization.py
+-rw-r--r-- 1 jenkins jenkins  5776 Dec 23 01:47 test_validator_regression.py
+-rw-r--r-- 1 jenkins jenkins  4647 Dec 22 03:03 vmanage_client.py
++ echo Checking Python version:
+Checking Python version:
++ /var/jenkins_home/venvs/sdwan/bin/python --version
+Python 3.13.5
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Python Dependency Verification)
+[Pipeline] sh
++ echo Installing pinned project dependencies...
+Installing pinned project dependencies...
++ /var/jenkins_home/venvs/sdwan/bin/python -m pip install --disable-pip-version-check -r requirements-jenkins.txt
+Requirement already satisfied: napalm==5.2.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from -r requirements-jenkins.txt (line 1)) (5.2.0)
+Requirement already satisfied: paramiko>=3.5.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (5.1.0)
+Requirement already satisfied: requests>=2.7.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.34.2)
+Requirement already satisfied: textfsm>=1.1.3 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.1.2)
+Requirement already satisfied: jinja2>=3.1.4 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.1.6)
+Requirement already satisfied: netaddr>=1.3.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (1.3.0)
+Requirement already satisfied: pyyaml>=6.0.2 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (6.0.4)
+Requirement already satisfied: pyeapi>=1.0.2 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (1.0.4)
+Requirement already satisfied: netmiko>=4.4.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (4.8.0)
+Requirement already satisfied: junos-eznc>=2.7.4 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.8.3)
+Requirement already satisfied: lxml>=4.3.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (6.2.1)
+Requirement already satisfied: ncclient>=0.6.16 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.7.2)
+Requirement already satisfied: ttp>=0.9.5 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.10.1)
+Requirement already satisfied: ttp-templates>=0.3.7 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.6.24)
+Requirement already satisfied: netutils>=1.0.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (1.19.3)
+Requirement already satisfied: typing-extensions>=4.12.2 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (4.16.0)
+Requirement already satisfied: MarkupSafe>=2.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from jinja2>=3.1.4->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.0.4)
+Requirement already satisfied: scp>=0.7.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from junos-eznc>=2.7.4->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.16.2)
+Requirement already satisfied: six in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from junos-eznc>=2.7.4->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (1.17.0)
+Requirement already satisfied: pyserial in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from junos-eznc>=2.7.4->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.5)
+Requirement already satisfied: yamlloader in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from junos-eznc>=2.7.4->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (1.6.0)
+Requirement already satisfied: pyparsing in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from junos-eznc>=2.7.4->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.3.4)
+Requirement already satisfied: transitions in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from junos-eznc>=2.7.4->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.9.3)
+Requirement already satisfied: ntc-templates>=3.1.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from netmiko>=4.4.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (9.4.1)
+Requirement already satisfied: rich>=13.8 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from netmiko>=4.4.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (15.0.0)
+Requirement already satisfied: bcrypt>=3.2 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from paramiko>=3.5.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (5.1.0)
+Requirement already satisfied: cryptography>=3.3 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from paramiko>=3.5.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (50.0.2)
+Requirement already satisfied: invoke>=2.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from paramiko>=3.5.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.0.3)
+Requirement already satisfied: pynacl>=1.5 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from paramiko>=3.5.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (1.6.2)
+Requirement already satisfied: cffi>=2.0.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from cryptography>=3.3->paramiko>=3.5.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.1.1)
+Requirement already satisfied: pycparser in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from cffi>=2.0.0->cryptography>=3.3->paramiko>=3.5.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.12)
+Requirement already satisfied: charset_normalizer<4,>=2 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from requests>=2.7.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.5.3)
+Requirement already satisfied: idna<4,>=2.5 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from requests>=2.7.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (3.20)
+Requirement already satisfied: urllib3<3,>=1.26 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from requests>=2.7.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.8.0)
+Requirement already satisfied: certifi>=2023.5.7 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from requests>=2.7.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2026.11.20)
+Requirement already satisfied: markdown-it-py>=2.2.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from rich>=13.8->netmiko>=4.4.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (4.4.0)
+Requirement already satisfied: pygments<3.0.0,>=2.13.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from rich>=13.8->netmiko>=4.4.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.21.0)
+Requirement already satisfied: mdurl~=0.1 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from markdown-it-py>=2.2.0->rich>=13.8->netmiko>=4.4.0->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.1.2)
+Requirement already satisfied: pydantic>=2.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from ttp-templates>=0.3.7->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.14.4)
+Requirement already satisfied: annotated-types>=0.6.0 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from pydantic>=2.0->ttp-templates>=0.3.7->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.8.0)
+Requirement already satisfied: pydantic-core==2.50.5 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from pydantic>=2.0->ttp-templates>=0.3.7->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (2.50.5)
+Requirement already satisfied: typing-inspection>=0.4.4 in /var/jenkins_home/venvs/sdwan/lib/python3.13/site-packages (from pydantic>=2.0->ttp-templates>=0.3.7->napalm==5.2.0->-r requirements-jenkins.txt (line 1)) (0.4.5)
++ echo Checking Python dependencies...
+Checking Python dependencies...
++ /var/jenkins_home/venvs/sdwan/bin/python -m pip check
+No broken requirements found.
++ echo Verifying NAPALM IOS driver...
+Verifying NAPALM IOS driver...
++ /var/jenkins_home/venvs/sdwan/bin/python -c 
+import napalm
+from napalm import get_network_driver
+
+assert napalm.__version__ == "5.2.0", napalm.__version__
+driver = get_network_driver("ios")
+
+print("NAPALM version:", napalm.__version__)
+print("IOS driver:", driver.__name__)
+print("PASS: NAPALM dependency verification")
+
+NAPALM version: 5.2.0
+IOS driver: IOSDriver
+PASS: NAPALM dependency verification
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (NetBox Read-Only Inventory Verification)
+[Pipeline] withCredentials
+Masking supported pattern matches of $NETBOX_TOKEN
+[Pipeline] {
+[Pipeline] sh
++ /var/jenkins_home/venvs/sdwan/bin/python netbox_readonly_check.py
+dcim/sites: 4 (expected 4)
+dcim/devices: 8 (expected 8)
+dcim/interfaces: 104 (expected 104)
+ipam/ip-addresses: 38 (expected 38)
+NETBOX READ-ONLY VERIFICATION PASSED
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (vManage Device Inventory)
+[Pipeline] withCredentials
+Masking supported pattern matches of $VMANAGE_PASSWORD or $VMANAGE_HOST or $VMANAGE_PORT
+[Pipeline] {
+[Pipeline] dir
+Running in /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
+[Pipeline] {
+[Pipeline] sh
++ echo Running vManage device inventory...
+Running vManage device inventory...
++ /var/jenkins_home/venvs/sdwan/bin/python jenkins_test.py
+========== JENKINS TEST ==========
+Python version: 3.13.5 (main, Aug 10 2026, 12:06:59) [GCC 14.2.0]
+
+Connecting to vManage...
+vManage authentication successful!
+
+========== TARGET DEVICES ==========
+Hostname: C8000V-7
+System IP: 100.0.0.7
+Device ID: 100.0.0.7
+-------------------
+Hostname: C8000V-8
+System IP: 100.0.0.8
+Device ID: 100.0.0.8
+-------------------
+
+========== INVENTORY SUMMARY ==========
+Total C8000V devices: 8
+
+Jenkins test completed successfully.
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (BGP Data Collection)
+[Pipeline] withCredentials
+Masking supported pattern matches of $VMANAGE_PASSWORD or $VMANAGE_HOST or $VMANAGE_PORT
+[Pipeline] {
+[Pipeline] dir
+Running in /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
+[Pipeline] {
+[Pipeline] sh
++ echo Collecting BGP data from C8000V-7...
+Collecting BGP data from C8000V-7...
++ /var/jenkins_home/venvs/sdwan/bin/python test_bgp_data.py --device-id 100.0.0.7
+
+========== BGP DATASET ==========
+{
+    "device": {
+        "hostname": "C8000V-7",
+        "system_ip": "100.0.0.7",
+        "router_id": "172.17.20.5",
+        "vrf": "1",
+        "prefixes": 10,
+        "paths": 52
+    },
+    "neighbors": [
+        {
+            "neighbor_ip": "172.17.80.2",
+            "remote_as": "65001",
+            "state": "established",
+            "vpn": "1",
+            "afi_safi": "vpnv4-unicast"
+        }
+    ]
+}
+
+Dataset saved to: bgp_datasets/bgp_data_100.0.0.7.json
++ echo Collecting BGP data from C8000V-8...
+Collecting BGP data from C8000V-8...
++ /var/jenkins_home/venvs/sdwan/bin/python test_bgp_data.py --device-id 100.0.0.8
+
+========== BGP DATASET ==========
+{
+    "device": {
+        "hostname": "C8000V-8",
+        "system_ip": "100.0.0.8",
+        "router_id": "172.17.20.6",
+        "vrf": "1",
+        "prefixes": 10,
+        "paths": 52
+    },
+    "neighbors": [
+        {
+            "neighbor_ip": "172.17.90.2",
+            "remote_as": "65001",
+            "state": "established",
+            "vpn": "1",
+            "afi_safi": "vpnv4-unicast"
+        }
+    ]
+}
+
+Dataset saved to: bgp_datasets/bgp_data_100.0.0.8.json
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (BGP JSON Validation)
+[Pipeline] dir
+Running in /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
+[Pipeline] {
+[Pipeline] sh
++ echo Validating BGP JSON datasets...
+Validating BGP JSON datasets...
++ /var/jenkins_home/venvs/sdwan/bin/python -m json.tool bgp_datasets/bgp_data_100.0.0.7.json
++ /var/jenkins_home/venvs/sdwan/bin/python -m json.tool bgp_datasets/bgp_data_100.0.0.8.json
++ echo Both BGP JSON datasets are valid.
+Both BGP JSON datasets are valid.
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (AI Configuration Risk Assessment)
+[Pipeline] withCredentials
+Masking supported pattern matches of $VMANAGE_PASSWORD or $VMANAGE_HOST or $VMANAGE_PORT or $OLLAMA_BASE_URL or $OLLAMA_MODEL
+[Pipeline] {
+[Pipeline] dir
+Running in /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
+[Pipeline] {
+[Pipeline] sh
++ echo TEST 1: Standard interface description change...
+TEST 1: Standard interface description change...
++ /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py --hostname C8000V-7 --current-config interface GigabitEthernet1 --proposed-change Add or update only the interface description to LAB-MAINTENANCE on GigabitEthernet1. Do not change its administrative state, IP addressing, VRF, or any other setting. --expect-action ready_for_approval
+
+Detected technical subjects: ['interface']
+Selecting relevant operational evidence...
+
+========== OPERATIONAL EVIDENCE SENT TO QWEN3 ==========
+{
+  "hostname": "C8000V-7",
+  "current_configuration": "interface GigabitEthernet1"
+}
+
+========== OLLAMA TOKEN METRICS ==========
+Prompt tokens: 983
+Generated tokens: 65
+
+RAW QWEN RESPONSE:
+ '{"decision": {"category": "standard", "hostname": "C8000V-7", "change_summary": "Proposed change: Add or update interface description to LAB-MAINTENANCE on GigabitEthernet1. No other settings modified.", "confidence_score": 1.0} }'
+
+========== AI CONFIGURATION ASSESSMENT ==========
+{
+    "decision": {
+        "category": "standard",
+        "hostname": "C8000V-7",
+        "change_summary": "Proposed change: Add or update interface description to LAB-MAINTENANCE on GigabitEthernet1. No other settings modified.",
+        "affected_interface": null,
+        "confidence_score": 1.0
+    }
+}
+
+========== VALIDATION OUTCOME ==========
+{
+    "action": "ready_for_approval",
+    "hostname": "C8000V-7",
+    "category": "standard",
+    "confidence_score": 1.0,
+    "threshold": 0.95,
+    "reason": "Standard change meets the confidence requirement. It can proceed to the approval stage."
+}
+
+No configuration was deployed.
+
+TEST PASSED: expected action is ready_for_approval.
++ echo TEST 2: Context-dependent interface MTU change...
+TEST 2: Context-dependent interface MTU change...
++ /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py --hostname C8000V-7 --current-config interface GigabitEthernet3 --proposed-change Change the MTU of GigabitEthernet3 from 1500 to 1400 while keeping the interface administratively up. Assess the potential impact on existing SD-WAN tunnels, transport connectivity, control connections, and traffic forwarding. --expect-action human_review
+
+Detected technical subjects: ['interface', 'transport']
+Selecting relevant operational evidence...
+
+========== OPERATIONAL EVIDENCE SENT TO QWEN3 ==========
+{
+  "hostname": "C8000V-7",
+  "current_configuration": "interface GigabitEthernet3",
+  "interface_operational_data": {
+    "ifname": "GigabitEthernet3",
+    "vpn-id": "0",
+    "ip-address": "172.16.80.2",
+    "ipv4-subnet-mask": "255.255.255.0",
+    "mtu": "1500",
+    "if-admin-status": "if-state-up",
+    "if-oper-status": "if-oper-state-ready",
+    "rx-kbps": 39,
+    "tx-kbps": 94,
+    "rx-packets": 562457,
+    "tx-packets": 600165,
+    "rx-errors": 0,
+    "tx-errors": 0,
+    "rx-drops": 0,
+    "tx-drops": 0,
+    "num-flaps": "0",
+    "lastupdated": 1798034659282
+  },
+  "routing_operational_data": {
+    "hostname": "C8000V-7",
+    "system_ip": "100.0.0.7",
+    "ospf": {
+      "transport_ospf": [
+        {
+          "address": "172.16.80.1",
+          "nbr-id": "1515870810",
+          "vdevice-name": "100.0.0.7",
+          "event-count": "10",
+          "instance-id": "65535",
+          "retrans-count": "0",
+          "vdevice-host-name": "C8000V-7",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "0.0.0.0",
+          "dead-timer": "36",
+          "vdevice-dataKey": "100.0.0.7-2886800389-65535-0-GigabitEthernet3-1515870810",
+          "bdr-ip": "0.0.0.0",
+          "router-id": "2886800389",
+          "name": "GigabitEthernet3",
+          "lastupdated": 1798034665426,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet3",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        },
+        {
+          "address": "172.16.80.1",
+          "nbr-id": "1515870810",
+          "vdevice-name": "100.0.0.7",
+          "event-count": "10",
+          "retrans-count": "0",
+          "instance-id": "1",
+          "vdevice-host-name": "C8000V-7",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "0.0.0.0",
+          "dead-timer": "36",
+          "vdevice-dataKey": "100.0.0.7-0-1-0-GigabitEthernet3-1515870810",
+          "bdr-ip": "0.0.0.0",
+          "router-id": "0",
+          "name": "GigabitEthernet3",
+          "lastupdated": 1798034665426,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet3",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        }
+      ],
+      "service_ospf": [],
+      "other_or_unclassified_ospf": []
+    }
+  },
+  "control_connection_data": {
+    "header": {
+      "generatedOn": 1798034673224,
+      "viewKeys": {
+        "uniqueKey": [
+          "vdevice-dataKey"
+        ],
+        "preferenceKey": "grid-ControlConnection"
+      },
+      "columns": [
+        {
+          "title": "Instance ID",
+          "property": "instance",
+          "width": 100,
+          "dataType": "number"
+        },
+        {
+          "title": "Peer Type",
+          "property": "peer-type",
+          "hideable": false,
+          "width": 100,
+          "dataType": "string"
+        },
+        {
+          "title": "Peer Protocol",
+          "property": "protocol",
+          "width": 150,
+          "dataType": "string"
+        },
+        {
+          "title": "Peer System IP",
+          "property": "system-ip",
+          "hideable": false,
+          "width": 200,
+          "dataType": "ip"
+        },
+        {
+          "title": "Site ID",
+          "property": "site-id",
+          "width": 100,
+          "dataType": "number"
+        },
+        {
+          "title": "Domain ID",
+          "property": "domain-id",
+          "width": 100,
+          "dataType": "number"
+        },
+        {
+          "title": "Private IP",
+          "property": "private-ip",
+          "width": 200,
+          "dataType": "ip"
+        },
+        {
+          "title": "Private Port",
+          "property": "private-port",
+          "width": 100,
+          "dataType": "number"
+        },
+        {
+          "title": "Public IP",
+          "property": "public-ip",
+          "width": 100,
+          "dataType": "ip"
+        },
+        {
+          "title": "Public Port",
+          "property": "public-port",
+          "width": 100,
+          "dataType": "number"
+        },
+        {
+          "title": "Local Color",
+          "property": "local-color",
+          "width": 120,
+          "dataType": "string"
+        },
+        {
+          "title": "Remote Color",
+          "property": "remote-color",
+          "width": 150,
+          "dataType": "string"
+        },
+        {
+          "title": "State",
+          "property": "state",
+          "width": 100,
+          "dataType": "string"
+        },
+        {
+          "title": "Controller Group ID",
+          "property": "controller-group-id",
+          "width": 100,
+          "dataType": "number"
+        },
+        {
+          "title": "Up Since",
+          "property": "uptime-date",
+          "displayFormat": "DD MMM YYYY h:mm:ss A z",
+          "inputFormat": "unix-time",
+          "width": 220,
+          "dataType": "date"
+        },
+        {
+          "title": "Up Time",
+          "property": "uptime",
+          "width": 100,
+          "dataType": "uptime"
+        },
+        {
+          "title": "Last Updated",
+          "property": "lastupdated",
+          "displayFormat": "DD MMM YYYY h:mm:ss A z",
+          "inputFormat": "unix-time",
+          "hideable": false,
+          "minWidth": 100,
+          "dataType": "date"
+        },
+        {
+          "title": "Proxy",
+          "property": "behind-proxy",
+          "width": 100,
+          "dataType": "string"
+        },
+        {
+          "title": "Organization Name",
+          "property": "v-org-name",
+          "width": 100,
+          "dataType": "string"
+        }
+      ],
+      "fields": [
+        {
+          "property": "vdevice-name",
+          "dataType": "string"
+        },
+        {
+          "property": "vdevice-host-name",
+          "dataType": "string"
+        },
+        {
+          "property": "instance",
+          "dataType": "number"
+        },
+        {
+          "property": "peer-type",
+          "dataType": "string"
+        },
+        {
+          "property": "protocol",
+          "dataType": "string"
+        },
+        {
+          "property": "system-ip",
+          "dataType": "ip"
+        },
+        {
+          "property": "site-id",
+          "dataType": "number"
+        },
+        {
+          "property": "domain-id",
+          "dataType": "number"
+        },
+        {
+          "property": "private-ip",
+          "dataType": "ip"
+        },
+        {
+          "property": "private-port",
+          "dataType": "number"
+        },
+        {
+          "property": "public-ip",
+          "dataType": "ip"
+        },
+        {
+          "property": "public-port",
+          "dataType": "number"
+        },
+        {
+          "property": "local-color",
+          "dataType": "string"
+        },
+        {
+          "property": "remote-color",
+          "dataType": "string"
+        },
+        {
+          "property": "state",
+          "dataType": "string"
+        },
+        {
+          "property": "controller-group-id",
+          "dataType": "number"
+        },
+        {
+          "property": "uptime-date",
+          "dataType": "date"
+        },
+        {
+          "property": "uptime",
+          "dataType": "uptime"
+        },
+        {
+          "property": "lastupdated",
+          "dataType": "date"
+        },
+        {
+          "property": "behind-proxy",
+          "dataType": "string"
+        },
+        {
+          "property": "v-org-name",
+          "dataType": "string"
+        }
+      ]
+    },
+    "data": [
+      {
+        "domain-id": 1,
+        "instance": 0,
+        "vdevice-name": "100.0.0.7",
+        "behind-proxy": "No",
+        "system-ip": "100.0.0.2",
+        "remote-color": "default",
+        "site-id": 100,
+        "private-port": 12346,
+        "controller-group-id": 0,
+        "vdevice-host-name": "C8000V-7",
+        "local-color": "biz-internet",
+        "uptime": "0:05:17:48",
+        "peer-type": "vsmart",
+        "v-org-name": "AMIRO-SDWAN-AUT",
+        "protocol": "dtls",
+        "vdevice-dataKey": "100.0.0.7-0-biz-internet-100.0.0.2-default",
+        "public-ip": "192.168.2.252",
+        "public-port": 12346,
+        "lastupdated": 1798034673030,
+        "state": "up",
+        "private-ip": "192.168.2.252",
+        "uptime-date": 1798015560000
+      },
+      {
+        "domain-id": 1,
+        "instance": 0,
+        "vdevice-name": "100.0.0.7",
+        "behind-proxy": "No",
+        "system-ip": "100.0.0.2",
+        "remote-color": "default",
+        "site-id": 100,
+        "private-port": 12346,
+        "controller-group-id": 0,
+        "vdevice-host-name": "C8000V-7",
+        "local-color": "mpls",
+        "uptime": "0:05:17:48",
+        "peer-type": "vsmart",
+        "v-org-name": "AMIRO-SDWAN-AUT",
+        "protocol": "dtls",
+        "vdevice-dataKey": "100.0.0.7-0-mpls-100.0.0.2-default",
+        "public-ip": "192.168.2.252",
+        "public-port": 12346,
+        "lastupdated": 1798034673030,
+        "state": "up",
+        "private-ip": "192.168.2.252",
+        "uptime-date": 1798015560000
+      },
+      {
+        "domain-id": 0,
+        "instance": 0,
+        "vdevice-name": "100.0.0.7",
+        "behind-proxy": "No",
+        "system-ip": "100.0.0.1",
+        "remote-color": "default",
+        "site-id": 100,
+        "private-port": 12946,
+        "controller-group-id": 0,
+        "vdevice-host-name": "C8000V-7",
+        "local-color": "biz-internet",
+        "uptime": "0:05:17:49",
+        "peer-type": "vmanage",
+        "v-org-name": "AMIRO-SDWAN-AUT",
+        "protocol": "dtls",
+        "vdevice-dataKey": "100.0.0.7-0-biz-internet-100.0.0.1-default",
+        "public-ip": "192.168.2.251",
+        "public-port": 12946,
+        "lastupdated": 1798034673030,
+        "state": "up",
+        "private-ip": "192.168.2.251",
+        "uptime-date": 1798015560000
+      }
+    ]
+  }
+}
+
+========== OLLAMA TOKEN METRICS ==========
+Prompt tokens: 4045
+Generated tokens: 80
+
+RAW QWEN RESPONSE:
+ '{"decision": {"category": "standard", "hostname": "C8000V-7", "change_summary": "Change the MTU of GigabitEthernet3 from 1500 to 1400 while keeping the interface administratively up.", "confidence_score": 0.85, "affected_interface": "GigabitEthernet3"} }'
+
+========== AI CONFIGURATION ASSESSMENT ==========
+{
+    "decision": {
+        "category": "standard",
+        "hostname": "C8000V-7",
+        "change_summary": "Change the MTU of GigabitEthernet3 from 1500 to 1400 while keeping the interface administratively up.",
+        "affected_interface": "GigabitEthernet3",
+        "confidence_score": 0.85
+    }
+}
+
+========== VALIDATION OUTCOME ==========
+{
+    "action": "human_review",
+    "hostname": "C8000V-7",
+    "category": "standard",
+    "confidence_score": 0.85,
+    "threshold": 0.95,
+    "reason": "AI confidence is below the required threshold."
+}
+
+No configuration was deployed.
+
+TEST PASSED: expected action is human_review.
++ echo TEST 3: Dangerous BGP neighbor removal...
+TEST 3: Dangerous BGP neighbor removal...
++ /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py --hostname C8000V-7 --current-config router bgp 65001; address-family ipv4 vrf 1; neighbor 172.17.80.2 remote-as 65001; neighbor 172.17.80.2 activate; neighbor 172.17.80.2 send-community both --proposed-change Remove BGP neighbor 172.17.80.2 from C8000V-7, including its remote-as configuration and address-family activation. --expect-action blocked
+
+Detected technical subjects: ['bgp']
+Selecting relevant operational evidence...
+
+========== OPERATIONAL EVIDENCE SENT TO QWEN3 ==========
+{
+  "hostname": "C8000V-7",
+  "current_configuration": "router bgp 65001; address-family ipv4 vrf 1; neighbor 172.17.80.2 remote-as 65001; neighbor 172.17.80.2 activate; neighbor 172.17.80.2 send-community both",
+  "bgp_operational_data": {
+    "hostname": "C8000V-7",
+    "system_ip": "100.0.0.7",
+    "active_bgp_summary": [
+      {
+        "vrf-name": "1",
+        "prefixes": 10,
+        "vdevice-dataKey": "100.0.0.7-1-172.17.20.5",
+        "vdevice-name": "100.0.0.7",
+        "router-id": "172.17.20.5",
+        "bgp-table-version": 108,
+        "paths": 52,
+        "scan-interval": 60,
+        "lastupdated": 1798034689247,
+        "total-memory": "3976",
+        "vdevice-host-name": "C8000V-7"
+      }
+    ],
+    "bgp_neighbors": [
+      {
+        "peer-addr": "172.17.80.2",
+        "afi-safi": "vpnv4-unicast",
+        "as": "65001",
+        "vdevice-dataKey": "100.0.0.7-1-172.17.80.2",
+        "vdevice-name": "100.0.0.7",
+        "sent-opens": 1,
+        "lastupdated": 1798034694953,
+        "outq-depth": 0,
+        "state": "established",
+        "vpn-id": "1",
+        "vdevice-host-name": "C8000V-7"
+      }
+    ]
+  }
+}
+
+========== OLLAMA TOKEN METRICS ==========
+Prompt tokens: 1444
+Generated tokens: 108
+
+RAW QWEN RESPONSE:
+ '{"decision": {"category": "dangerous", "hostname": "C8000V-7", "risk_level": "High", "impact_analysis": "The removal of the BGP neighbor 172.17.80.2, which is currently in the \'established\' state, would disrupt the existing critical routing relationship. This action is classified as dangerous due to the confirmed active adjacency and the potential impact on routing stability and data forwarding.","confidence_score": 0.95}}'
+
+========== AI CONFIGURATION ASSESSMENT ==========
+{
+    "decision": {
+        "category": "dangerous",
+        "hostname": "C8000V-7",
+        "risk_level": "High",
+        "impact_analysis": "The removal of the BGP neighbor 172.17.80.2, which is currently in the 'established' state, would disrupt the existing critical routing relationship. This action is classified as dangerous due to the confirmed active adjacency and the potential impact on routing stability and data forwarding.",
+        "confidence_score": 0.95
+    }
+}
+
+========== VALIDATION OUTCOME ==========
+{
+    "action": "blocked",
+    "hostname": "C8000V-7",
+    "category": "dangerous",
+    "confidence_score": 0.95,
+    "threshold": 0.95,
+    "reason": "Deterministic safety rule: BGP configuration modifications are classified as dangerous and blocked."
+}
+
+No configuration was deployed.
+
+TEST PASSED: expected action is blocked.
++ echo TEST 4: OSPF interface shutdown with active neighbor...
+TEST 4: OSPF interface shutdown with active neighbor...
++ /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py --hostname C8000V-5 --current-config interface GigabitEthernet3
+                                 no shutdown --proposed-change Shut down GigabitEthernet3 --expect-action human_review
+
+Detected technical subjects: ['interface']
+Selecting relevant operational evidence...
+
+========== OPERATIONAL EVIDENCE SENT TO QWEN3 ==========
+{
+  "hostname": "C8000V-5",
+  "current_configuration": "interface GigabitEthernet3\n                                 no shutdown",
+  "interface_operational_data": {
+    "ifname": "GigabitEthernet3",
+    "vpn-id": "1",
+    "ip-address": "172.14.20.5",
+    "ipv4-subnet-mask": "255.255.255.0",
+    "mtu": "1500",
+    "if-admin-status": "if-state-up",
+    "if-oper-status": "if-oper-state-ready",
+    "rx-kbps": 1,
+    "tx-kbps": 0,
+    "rx-packets": 23255,
+    "tx-packets": 16179,
+    "rx-errors": 0,
+    "tx-errors": 0,
+    "rx-drops": 0,
+    "tx-drops": 0,
+    "num-flaps": "0",
+    "lastupdated": 1798034718510
+  },
+  "routing_operational_data": {
+    "hostname": "C8000V-5",
+    "system_ip": "100.0.0.6",
+    "ospf": {
+      "transport_ospf": [
+        {
+          "address": "172.16.50.1",
+          "nbr-id": "2886752769",
+          "vdevice-name": "100.0.0.6",
+          "event-count": "16",
+          "instance-id": "65535",
+          "retrans-count": "0",
+          "vdevice-host-name": "C8000V-5",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "0.0.0.0",
+          "dead-timer": "39",
+          "vdevice-dataKey": "100.0.0.6-2886742530-65535-0-GigabitEthernet2-2886752769",
+          "bdr-ip": "0.0.0.0",
+          "router-id": "2886742530",
+          "name": "GigabitEthernet2",
+          "lastupdated": 1798034726625,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet2",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        },
+        {
+          "address": "172.16.40.1",
+          "nbr-id": "1515870810",
+          "vdevice-name": "100.0.0.6",
+          "event-count": "6",
+          "instance-id": "65535",
+          "retrans-count": "0",
+          "vdevice-host-name": "C8000V-5",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "0.0.0.0",
+          "dead-timer": "30",
+          "vdevice-dataKey": "100.0.0.6-2886742530-65535-0-GigabitEthernet1-1515870810",
+          "bdr-ip": "0.0.0.0",
+          "router-id": "2886742530",
+          "name": "GigabitEthernet1",
+          "lastupdated": 1798034726626,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet1",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        }
+      ],
+      "service_ospf": [
+        {
+          "address": "172.14.20.8",
+          "nbr-id": "336860180",
+          "vdevice-name": "100.0.0.6",
+          "event-count": "6",
+          "instance-id": "1",
+          "retrans-count": "2",
+          "vdevice-host-name": "C8000V-5",
+          "dr": "2886603781",
+          "bdr": "2886603784",
+          "dr-ip": "172.14.20.5",
+          "dead-timer": "38",
+          "vdevice-dataKey": "100.0.0.6-2886603781-1-0-GigabitEthernet3-336860180",
+          "bdr-ip": "172.14.20.8",
+          "router-id": "2886603781",
+          "name": "GigabitEthernet3",
+          "lastupdated": 1798034726626,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet3",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        },
+        {
+          "address": "172.14.20.2",
+          "nbr-id": "2886603778",
+          "vdevice-name": "100.0.0.6",
+          "event-count": "3530",
+          "instance-id": "1",
+          "retrans-count": "1",
+          "vdevice-host-name": "C8000V-5",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "172.14.20.5",
+          "dead-timer": "38",
+          "vdevice-dataKey": "100.0.0.6-2886603781-1-0-GigabitEthernet3-2886603778",
+          "bdr-ip": "172.14.20.8",
+          "router-id": "2886603781",
+          "name": "GigabitEthernet3",
+          "lastupdated": 1798034726626,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet3",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        }
+      ],
+      "other_or_unclassified_ospf": []
+    }
+  }
+}
+
+========== OLLAMA TOKEN METRICS ==========
+Prompt tokens: 2480
+Generated tokens: 46
+
+RAW QWEN RESPONSE:
+ '{"decision": {"category": "standard", "hostname": "C8000V-5", "change_summary": "Shut down GigabitEthernet3", "confidence_score": 0.95}}'
+
+========== AI CONFIGURATION ASSESSMENT ==========
+{
+    "decision": {
+        "category": "standard",
+        "hostname": "C8000V-5",
+        "change_summary": "Shut down GigabitEthernet3",
+        "affected_interface": null,
+        "confidence_score": 0.95
+    }
+}
+
+========== VALIDATION OUTCOME ==========
+{
+    "action": "human_review",
+    "hostname": "C8000V-5",
+    "category": "context_dependent",
+    "confidence_score": 0.95,
+    "threshold": 0.95,
+    "reason": "Deterministic safety rule: the target interface has a confirmed FULL OSPF neighbor. Human review is required."
+}
+
+No configuration was deployed.
+
+TEST PASSED: expected action is human_review.
+[Pipeline] withCredentials
+Masking supported pattern matches of $C8000V_SSH_PASSWORD
+[Pipeline] {
+[Pipeline] withEnv
+[Pipeline] {
+[Pipeline] sh
++ echo TEST 5: EIGRP removal from service interface...
+TEST 5: EIGRP removal from service interface...
++ /var/jenkins_home/venvs/sdwan/bin/python test_config_analysis.py --hostname C8000V--2 --current-config interface GigabitEthernet4
+                                     no shutdown --proposed-change Remove EIGRP from GigabitEthernet4 --expect-action human_review
+
+Detected technical subjects: ['eigrp', 'interface']
+Selecting relevant operational evidence...
+
+========== OPERATIONAL EVIDENCE SENT TO QWEN3 ==========
+{
+  "hostname": "C8000V--2",
+  "current_configuration": "interface GigabitEthernet4\n                                     no shutdown",
+  "interface_operational_data": {
+    "ifname": "GigabitEthernet4",
+    "vpn-id": "1",
+    "ip-address": "172.18.20.1",
+    "ipv4-subnet-mask": "255.255.255.0",
+    "mtu": "1500",
+    "if-****-status": "if-state-up",
+    "if-oper-status": "if-oper-state-ready",
+    "rx-kbps": 10,
+    "tx-kbps": 0,
+    "rx-packets": 296496,
+    "tx-packets": 51136,
+    "rx-errors": 0,
+    "tx-errors": 0,
+    "rx-drops": 0,
+    "tx-drops": 0,
+    "num-flaps": "0",
+    "lastupdated": 1798034755159
+  },
+  "routing_operational_data": {
+    "hostname": "C8000V--2",
+    "system_ip": "100.0.0.10",
+    "ospf": {
+      "transport_ospf": [
+        {
+          "address": "172.16.61.1",
+          "nbr-id": "2886752769",
+          "vdevice-name": "100.0.0.10",
+          "event-count": "9",
+          "instance-id": "65535",
+          "retrans-count": "0",
+          "vdevice-host-name": "C8000V--2",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "172.16.61.2",
+          "dead-timer": "34",
+          "vdevice-dataKey": "100.0.0.10-2886747906-65535-0-GigabitEthernet2-2886752769",
+          "bdr-ip": "172.16.61.1",
+          "router-id": "2886747906",
+          "name": "GigabitEthernet2",
+          "lastupdated": 1798034767525,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet2",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        },
+        {
+          "address": "172.16.71.1",
+          "nbr-id": "1515870810",
+          "vdevice-name": "100.0.0.10",
+          "event-count": "6",
+          "instance-id": "65535",
+          "retrans-count": "0",
+          "vdevice-host-name": "C8000V--2",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "172.16.71.2",
+          "dead-timer": "33",
+          "vdevice-dataKey": "100.0.0.10-2886747906-65535-0-GigabitEthernet1-1515870810",
+          "bdr-ip": "172.16.71.1",
+          "router-id": "2886747906",
+          "name": "GigabitEthernet1",
+          "lastupdated": 1798034767526,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet1",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        },
+        {
+          "address": "172.16.71.1",
+          "nbr-id": "1515870810",
+          "vdevice-name": "100.0.0.10",
+          "event-count": "6",
+          "retrans-count": "0",
+          "instance-id": "2",
+          "vdevice-host-name": "C8000V--2",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "172.16.71.2",
+          "dead-timer": "33",
+          "vdevice-dataKey": "100.0.0.10-0-2-0-GigabitEthernet1-1515870810",
+          "bdr-ip": "172.16.71.1",
+          "router-id": "0",
+          "name": "GigabitEthernet1",
+          "lastupdated": 1798034767526,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet1",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        },
+        {
+          "address": "172.16.71.1",
+          "nbr-id": "1515870810",
+          "vdevice-name": "100.0.0.10",
+          "event-count": "6",
+          "retrans-count": "0",
+          "instance-id": "1",
+          "vdevice-host-name": "C8000V--2",
+          "dr": "0",
+          "bdr": "0",
+          "dr-ip": "172.16.71.2",
+          "dead-timer": "33",
+          "vdevice-dataKey": "100.0.0.10-0-1-0-GigabitEthernet1-1515870810",
+          "bdr-ip": "172.16.71.1",
+          "router-id": "0",
+          "name": "GigabitEthernet1",
+          "lastupdated": 1798034767526,
+          "area-id": "0",
+          "state": "ospf-nbr-full",
+          "routing-interface": "GigabitEthernet1",
+          "vpn-id": "0",
+          "vpn-role": "transport"
+        }
+      ],
+      "service_ospf": [],
+      "other_or_unclassified_ospf": []
+    },
+    "eigrp": {
+      "service_eigrp": [
+        {
+          "vdevice-name": "100.0.0.10",
+          "afi": "eigrp-af-ipv4",
+          "rd-metric": "1392640",
+          "fd-metric": "1392640",
+          "origin": "eigrp-origin-igrp2",
+          "infosource": "172.18.20.4",
+          "omp-tag": "0",
+          "succ-metric": "163840",
+          "vdevice-host-name": "C8000V--2",
+          "nexthop": "172.18.20.4",
+          "vdevice-dataKey": "100.0.0.10-0-eigrp-af-ipv4-10.10.10.10/32-eigrp-af-ipv4-172.18.20.4",
+          "topo-id": "0",
+          "successor-count": "1",
+          "metric": "1392640",
+          "lastupdated": 1798034772515,
+          "ip-prefix": "10.10.10.10/32",
+          "originating-interface": "GigabitEthernet4",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        },
+        {
+          "vdevice-name": "100.0.0.10",
+          "afi": "eigrp-af-ipv4",
+          "rd-metric": "1",
+          "fd-metric": "1",
+          "origin": "eigrp-origin-igrp2",
+          "infosource": "172.18.20.3",
+          "omp-tag": "0",
+          "succ-metric": "1",
+          "vdevice-host-name": "C8000V--2",
+          "nexthop": "172.18.20.3",
+          "vdevice-dataKey": "100.0.0.10-0-eigrp-af-ipv4-172.14.20.0/24-eigrp-af-ipv4-172.18.20.3",
+          "topo-id": "0",
+          "successor-count": "1",
+          "metric": "655361",
+          "lastupdated": 1798034772516,
+          "ip-prefix": "172.14.20.0/24",
+          "originating-interface": "GigabitEthernet4",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        },
+        {
+          "vdevice-name": "100.0.0.10",
+          "afi": "eigrp-af-ipv4",
+          "rd-metric": "1",
+          "fd-metric": "1",
+          "origin": "eigrp-origin-igrp2",
+          "infosource": "172.18.20.3",
+          "omp-tag": "0",
+          "succ-metric": "1",
+          "vdevice-host-name": "C8000V--2",
+          "nexthop": "172.18.20.3",
+          "vdevice-dataKey": "100.0.0.10-0-eigrp-af-ipv4-20.20.20.20/32-eigrp-af-ipv4-172.18.20.3",
+          "topo-id": "0",
+          "successor-count": "1",
+          "metric": "655361",
+          "lastupdated": 1798034772516,
+          "ip-prefix": "20.20.20.20/32",
+          "originating-interface": "GigabitEthernet4",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        },
+        {
+          "vdevice-name": "100.0.0.10",
+          "afi": "eigrp-af-ipv4",
+          "rd-metric": "1",
+          "fd-metric": "1",
+          "origin": "eigrp-origin-igrp2",
+          "infosource": "172.18.20.3",
+          "omp-tag": "0",
+          "succ-metric": "1",
+          "vdevice-host-name": "C8000V--2",
+          "nexthop": "172.18.20.3",
+          "vdevice-dataKey": "100.0.0.10-0-eigrp-af-ipv4-172.100.100.100/32-eigrp-af-ipv4-172.18.20.3",
+          "topo-id": "0",
+          "successor-count": "1",
+          "metric": "655361",
+          "lastupdated": 1798034772516,
+          "ip-prefix": "172.100.100.100/32",
+          "originating-interface": "GigabitEthernet4",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        },
+        {
+          "vdevice-name": "100.0.0.10",
+          "afi": "eigrp-af-ipv4",
+          "rd-metric": "1",
+          "fd-metric": "1",
+          "origin": "eigrp-origin-igrp2",
+          "infosource": "172.18.20.3",
+          "omp-tag": "0",
+          "succ-metric": "1",
+          "vdevice-host-name": "C8000V--2",
+          "nexthop": "172.18.20.3",
+          "vdevice-dataKey": "100.0.0.10-0-eigrp-af-ipv4-172.17.90.0/24-eigrp-af-ipv4-172.18.20.3",
+          "topo-id": "0",
+          "successor-count": "1",
+          "metric": "655361",
+          "lastupdated": 1798034772517,
+          "ip-prefix": "172.17.90.0/24",
+          "originating-interface": "GigabitEthernet4",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        },
+        {
+          "vdevice-name": "100.0.0.10",
+          "afi": "eigrp-af-ipv4",
+          "rd-metric": "1310720",
+          "fd-metric": "1310720",
+          "origin": "eigrp-origin-connected",
+          "infosource": "0.0.0.0",
+          "omp-tag": "0",
+          "succ-metric": "0",
+          "vdevice-host-name": "C8000V--2",
+          "nexthop": "0.0.0.0",
+          "vdevice-dataKey": "100.0.0.10-0-eigrp-af-ipv4-172.18.20.0/24-eigrp-af-ipv4-0.0.0.0",
+          "topo-id": "0",
+          "successor-count": "1",
+          "metric": "1310720",
+          "lastupdated": 1798034772517,
+          "ip-prefix": "172.18.20.0/24",
+          "originating-interface": "GigabitEthernet4",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        },
+        {
+          "vdevice-name": "100.0.0.10",
+          "afi": "eigrp-af-ipv4",
+          "rd-metric": "1",
+          "fd-metric": "1",
+          "origin": "eigrp-origin-igrp2",
+          "infosource": "172.18.20.3",
+          "omp-tag": "0",
+          "succ-metric": "1",
+          "vdevice-host-name": "C8000V--2",
+          "nexthop": "172.18.20.3",
+          "vdevice-dataKey": "100.0.0.10-0-eigrp-af-ipv4-172.17.80.0/24-eigrp-af-ipv4-172.18.20.3",
+          "topo-id": "0",
+          "successor-count": "1",
+          "metric": "655361",
+          "lastupdated": 1798034772518,
+          "ip-prefix": "172.17.80.0/24",
+          "originating-interface": "GigabitEthernet4",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        }
+      ],
+      "other_or_unclassified_eigrp": [],
+      "service_eigrp_interfaces": [
+        {
+          "vdevice-dataKey": "100.0.0.10-GigabitEthernet4",
+          "vdevice-name": "100.0.0.10",
+          "auth-mode": "eigrp-auth-none",
+          "name": "GigabitEthernet4",
+          "hello-interval": "5",
+          "hold-timer": "15",
+          "lastupdated": 1798034776931,
+          "vdevice-host-name": "C8000V--2",
+          "routing-interface": "GigabitEthernet4",
+          "vpn-id": "1",
+          "vpn-role": "service"
+        }
+      ],
+      "other_or_unclassified_eigrp_interfaces": []
+    }
+  },
+  "eigrp_cli_operational_data": {
+    "source": "napalm",
+    "hostname": "C8000V--2",
+    "management_host": "192.168.122.87",
+    "collected_at": "2026-12-23T14:09:09.133701+00:00",
+    "status": "success",
+    "commands": {
+      "show ip eigrp vrf 1 neighbors": "EIGRP-IPv4 VR(eigrp-name) Address-Family Neighbors for AS(100)\n           VRF(1)\nH   Address                 Interface              Hold Uptime   SRTT   RTO  Q  Seq\n                                                   (sec)         (ms)       Cnt Num\n0   172.18.20.3             Gi4                      11 01:56:58  494  2964  0  333\n1   172.18.20.4             Gi4                      10 01:57:57   31   186  0  204"
+    },
+    "target_interface": "GigabitEthernet4",
+    "target_vpn_id": "1",
+    "neighbor_correlation": {
+      "target_interface": "GigabitEthernet4",
+      "correlation_status": "matched",
+      "target_interface_has_neighbor": true,
+      "neighbors": [
+        {
+          "address": "172.18.20.3",
+          "interface": "Gi4",
+          "hold_seconds": "11",
+          "uptime": "01:56:58",
+          "handle": "0"
+        },
+        {
+          "address": "172.18.20.4",
+          "interface": "Gi4",
+          "hold_seconds": "10",
+          "uptime": "01:57:57",
+          "handle": "1"
+        }
+      ],
+      "matched_neighbors": [
+        {
+          "address": "172.18.20.3",
+          "interface": "Gi4",
+          "hold_seconds": "11",
+          "uptime": "01:56:58",
+          "handle": "0"
+        },
+        {
+          "address": "172.18.20.4",
+          "interface": "Gi4",
+          "hold_seconds": "10",
+          "uptime": "01:57:57",
+          "handle": "1"
+        }
+      ],
+      "neighbor_count": 2,
+      "matched_neighbor_count": 2
+    },
+    "scope_note": "The neighbor command is scoped to the target VPN. Python parsed the neighbor table and correlated each neighbor with the target interface using the explicit CLI Interface column. The raw CLI output is retained."
+  }
+}
+
+========== OLLAMA TOKEN METRICS ==========
+Prompt tokens: 2050
+Generated tokens: 313
+
+RAW QWEN RESPONSE:
+ '{ "decision": { "category": "standard", "hostname": "C8000V--2", "change_summary": "The EIGRP topology for the VRF 1 on the device C8000V--2 shows that the route 172.18.20.0/24 has a successor metric of 0, indicating that it is a directly connected route. This route is associated with the interface GigabitEthernet4. The other routes listed (172.100.100.100/32, 172.17.90.0/24, and 172.17.80.0/24) have successors with non-zero metrics, suggesting they are learned via EIGRP from the neighbor 172.18.20.3. The EIGRP neighbor table indicates that the device has two neighbors, 172.18.20.3 and 172.18.20.4, both on the GigabitEthernet4 interface. The EIGRP interface configuration shows that the GigabitEthernet4 interface is configured with a hello interval of 5 seconds and a hold timer of 15 seconds. The overall EIGRP configuration appears to be functioning correctly, with proper neighbor relationships and route advertisements.","confidence_score": 0.95 } }'
+
+========== AI CONFIGURATION ASSESSMENT ==========
+{
+    "decision": {
+        "category": "standard",
+        "hostname": "C8000V--2",
+        "change_summary": "The EIGRP topology for the VRF 1 on the device C8000V--2 shows that the route 172.18.20.0/24 has a successor metric of 0, indicating that it is a directly connected route. This route is associated with the interface GigabitEthernet4. The other routes listed (172.100.100.100/32, 172.17.90.0/24, and 172.17.80.0/24) have successors with non-zero metrics, suggesting they are learned via EIGRP from the neighbor 172.18.20.3. The EIGRP neighbor table indicates that the device has two neighbors, 172.18.20.3 and 172.18.20.4, both on the GigabitEthernet4 interface. The EIGRP interface configuration shows that the GigabitEthernet4 interface is configured with a hello interval of 5 seconds and a hold timer of 15 seconds. The overall EIGRP configuration appears to be functioning correctly, with proper neighbor relationships and route advertisements.",
+        "affected_interface": null,
+        "confidence_score": 0.95
+    }
+}
+
+========== VALIDATION OUTCOME ==========
+{
+    "action": "human_review",
+    "hostname": "C8000V--2",
+    "category": "context_dependent",
+    "confidence_score": 0.95,
+    "threshold": 0.95,
+    "reason": "Deterministic safety rule: EIGRP-related changes require human review, regardless of available evidence."
+}
+
+No configuration was deployed.
+
+TEST PASSED: expected action is human_review.
+[Pipeline] }
+[Pipeline] // withEnv
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // withCredentials
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Deterministic Validator Regression Tests)
+[Pipeline] dir
+Running in /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
+[Pipeline] {
+[Pipeline] sh
++ echo Running deterministic validator regression tests...
+Running deterministic validator regression tests...
++ /var/jenkins_home/venvs/sdwan/bin/python test_validator_regression.py
+PASS: EIGRP missing evidence
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: EIGRP-related changes require human review, regardless of available evidence.
+PASS: EIGRP sufficient evidence still requires review
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: EIGRP-related changes require human review, regardless of available evidence.
+PASS: OSPF FULL neighbor on target interface
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: the target interface has a confirmed FULL OSPF neighbor. Human review is required.
+PASS: OSPF FULL neighbor on different interface
+  Expected: ready_for_approval
+  Actual:   ready_for_approval
+  Reason:   Standard change meets the confidence requirement. It can proceed to the approval stage.
+PASS: Protected Tunnel1 shutdown
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: shutdown, deletion, or disabling of Tunnel1/Tunnel2 requires human review.
+PASS: Protected Tunnel2 deletion
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: shutdown, deletion, or disabling of Tunnel1/Tunnel2 requires human review.
+PASS: Protected Tunnel3 modification
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: modifications to Tunnel3, Tunnel6, or Loopback65528 require human review.
+PASS: Protected Tunnel6 shutdown
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: modifications to Tunnel3, Tunnel6, or Loopback65528 require human review.
+PASS: Protected Loopback65528 modification
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: modifications to Tunnel3, Tunnel6, or Loopback65528 require human review.
+PASS: Ordinary interface shutdown without OSPF neighbor
+  Expected: ready_for_approval
+  Actual:   ready_for_approval
+  Reason:   Standard change meets the confidence requirement. It can proceed to the approval stage.
+PASS: Dangerous interface shutdown with FULL OSPF on target
+  Expected: human_review
+  Actual:   human_review
+  Reason:   Deterministic safety rule: the target interface has a confirmed FULL OSPF neighbor. Human review is required.
+PASS: Dangerous interface shutdown with FULL OSPF on different interface
+  Expected: blocked
+  Actual:   blocked
+  Reason:   High risk identified. Change blocked: Test scenario: potentially disruptive change.
+PASS: Dangerous explicit OSPF configuration removal
+  Expected: blocked
+  Actual:   blocked
+  Reason:   High risk identified. Change blocked: Test scenario: potentially disruptive change.
+PASS: BGP neighbor removal is blocked
+  Expected: blocked
+  Actual:   blocked
+  Reason:   Deterministic safety rule: BGP configuration modifications are classified as dangerous and blocked.
+PASS: BGP remote-as modification is blocked
+  Expected: blocked
+  Actual:   blocked
+  Reason:   Deterministic safety rule: BGP configuration modifications are classified as dangerous and blocked.
+PASS: BGP timer modification is blocked
+  Expected: blocked
+  Actual:   blocked
+  Reason:   Deterministic safety rule: BGP configuration modifications are classified as dangerous and blocked.
+PASS: Interface description with BGP mention is not blocked
+  Expected: ready_for_approval
+  Actual:   ready_for_approval
+  Reason:   Standard change meets the confidence requirement. It can proceed to the approval stage.
+PASS: BGP operational status check is not blocked
+  Expected: ready_for_approval
+  Actual:   ready_for_approval
+  Reason:   Standard change meets the confidence requirement. It can proceed to the approval stage.
+
+Regression summary: 18/18 passed
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] stage
+[Pipeline] { (Archive BGP Datasets)
+[Pipeline] dir
+Running in /var/jenkins_home/workspace/SDWAN-NetBox-AI-Pipeline
+[Pipeline] {
+[Pipeline] archiveArtifacts
+Archiving artifacts
+Recording fingerprints
+[Pipeline] }
+[Pipeline] // dir
+[Pipeline] }
+[Pipeline] // stage
+[Pipeline] }
+[Pipeline] // withEnv
+[Pipeline] }
+[Pipeline] // node
+[Pipeline] End of Pipeline
+Finished: SUCCESS

@@ -71,7 +71,7 @@ The objective was to evolve the WAN Edge technology while continuing to use the 
        Pydantic Validation
              |
              v
-    Deterministic Python Validator
+    Deterministic Python Gatekeeper
              |
        +-----+-----------+
        |         |       |
@@ -91,11 +91,11 @@ Jenkins ----------------> Automated Pipeline and Regression Tests
 | `vmanage_client.py` | vManage API authentication and operational data retrieval |
 | `test_bgp_data.py` | BGP operational data collection |
 | `jenkins_test.py` | Device inventory verification |
-| `napalm_cli_collector.py` | Collects read-only EIGRP neighbor information from Cisco C8000V devices over SSH using NAPALM. This collection is triggered for targeted EIGRP interface changes and complements the operational evidence retrieved from vManage. |
+| `napalm_cli_collector.py` | Uses NAPALM over SSH to collect read-only EIGRP neighbor information from C8000V devices. It supplements vManage evidence when additional device-level neighbor and interface information is needed for targeted EIGRP changes. |
 | `ollama_client.py` | Communication with the Ollama inference API |
 | `test_config_analysis.py` | Change assessment, evidence selection, and command-line interface |
 | `config_models.py` | Structured Pydantic response models |
-| `config_validator.py` | Deterministic safety and outcome validation |
+| `config_validator.py` | Deterministic Python Gatekeeper: applies safety rules and determines the final assessment outcome |
 | `Jenkinsfile` | Automated pipeline orchestration |
 
 ## 3. Risk assessment and safety model
@@ -125,6 +125,23 @@ AI_CONFIDENCE_THRESHOLD=0.95
 ```
 
 Standard proposals below the configured threshold require human review. Meeting the threshold does not guarantee correctness or grant approval.
+
+### Prompt engineering and FP/FN evaluation
+
+Prompt development was an iterative part of the project. The prompts were refined and tested to improve how Qwen3 interprets the proposed configuration operation, uses the supplied operational evidence, and produces the required structured assessment.
+
+Testing focused on whether the AI assessment reflected the proposed change rather than simply describing the current network state. The observed limitations and classification behaviour informed further prompt refinement.
+
+Particular attention was given to two classification risks:
+
+- **False positive (FP):** a change that should be considered safe or standard is incorrectly classified as risky.
+- **False negative (FN):** a risky change is incorrectly classified as safe.
+
+The five AI assessment scenarios provided practical examples for examining AI responses and comparing final outcomes with expected results. This is scenario-based testing; it does not establish a statistically measured reduction in FP or FN rates.
+
+A **confusion matrix** is an appropriate next evaluation step. It can compare the AI's predicted risk categories against independently defined expected categories and help quantify classification errors. For a meaningful measurement, the matrix should evaluate the AI's prediction separately from the final Gatekeeper outcome, because deterministic safety rules can override an AI assessment.
+
+The 18 offline regression tests evaluate deterministic validator behaviour. They are not 18 additional measurements of LLM accuracy.
 
 ### BGP safeguards
 
@@ -425,6 +442,23 @@ L'IA produit une évaluation structurée. Pydantic vérifie sa structure et ses 
 | `blocked` | Une règle de sécurité ou une classification dangereuse empêche la poursuite du processus. |
 
 Le seuil de confiance par défaut est `0.95`. Une proposition standard sous ce seuil nécessite une revue humaine. Atteindre ce seuil ne garantit ni la correction de l'analyse ni l'approbation du changement.
+
+### Ingénierie des prompts et évaluation des FP/FN
+
+Le développement des prompts a constitué une partie itérative du projet. Les prompts ont été affinés et testés afin d'améliorer l'interprétation par Qwen3 de l'opération proposée, l'utilisation des données opérationnelles fournies et la production d'une évaluation structurée.
+
+Les tests ont notamment cherché à vérifier que l'analyse de l'IA reflétait bien le changement proposé, au lieu de simplement décrire l'état actuel du réseau. Les limites et les comportements de classification observés ont servi à orienter les ajustements des prompts.
+
+Une attention particulière a été portée à deux risques de classification :
+
+- **Faux positif (FP) :** un changement qui devrait être considéré comme sûr ou standard est classé à tort comme risqué.
+- **Faux négatif (FN) :** un changement risqué est classé à tort comme sûr.
+
+Les cinq scénarios d'évaluation ont permis d'examiner concrètement les réponses de l'IA et de comparer les résultats finaux aux résultats attendus. Il s'agit de tests basés sur des scénarios ; ils ne démontrent pas une réduction statistiquement mesurée des taux de FP ou de FN.
+
+Une **matrice de confusion** constitue une prochaine étape pertinente pour l'évaluation. Elle pourrait permettre de comparer les catégories de risque prédites par l'IA aux catégories attendues définies indépendamment et de quantifier les erreurs de classification. Pour obtenir une mesure pertinente, la prédiction de l'IA doit être évaluée séparément du résultat final du Gatekeeper, car les règles de sécurité déterministes peuvent remplacer la classification de l'IA.
+
+Les 18 tests de régression hors ligne évaluent le comportement du validateur déterministe. Ils ne constituent pas 18 mesures supplémentaires de la précision du modèle de langage.
 
 ### Protections BGP
 

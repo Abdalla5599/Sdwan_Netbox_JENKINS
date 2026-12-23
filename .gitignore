@@ -19,3 +19,6 @@ Thumbs.db
 # Local runtime evidence - review before publishing
 bgp_datasets/
 logs/
+
+# Local backup files - never publish
+*.backup*

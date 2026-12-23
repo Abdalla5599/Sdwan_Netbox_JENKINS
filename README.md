@@ -316,7 +316,9 @@ These offline tests validate deterministic behavior independently of live LLM in
 
 NetBox is used as the central infrastructure inventory for the SD-WAN lab.
 
-The initial inventory was populated using the project's import-planning and synchronization workflows. Jenkins then verifies the existing inventory using a read-only check.
+The initial inventory was populated using the project's import-planning and synchronization workflows. These standalone NetBox scripts run in dry-run mode by default and require the explicit `--apply` flag to write changes.
+
+Jenkins does not execute these synchronization scripts. It verifies the existing inventory using a separate read-only check.
 
 The verified baseline contains:
 

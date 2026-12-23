@@ -498,210 +498,100 @@ def analyze_change(proposed_change, hostname, current_config):
             hostname, operational_client
         )
 
-    prompt = f"""
-You are an SD-WAN network change risk assessment assistant.
+    prompt = f'''You assess Cisco SD-WAN configuration changes using only supplied evidence.
 
-Your task is to independently assess the proposed configuration change.
+DEVICE: {hostname}
+DETECTED SUBJECTS: {subjects}
 
-Target Device Hostname: {hostname}
-Detected technical subjects: {subjects}
-
-CLASSIFICATION RULES
-
-Classify the proposed operation into exactly one category:
-
-1. dangerous
-   The operation directly removes or disables an established critical
-   routing relationship or critical configuration element.
-   Examples: removing an Established BGP peer or confirmed critical
-   routing/transport configuration.
-
-2. standard
-   The operation itself is a defined, routine configuration change.
-   This classification describes the operation, NOT its safety or approval.
-   A confirmed operational dependency does not automatically make it
-   dangerous or context_dependent. Explain the dependency and potential
-   impact in change_summary.
-
-3. context_dependent
-   The actual operation or its impact cannot be reliably determined from
-   the proposed change and available evidence.
-   Use this when the target, command, parameter, value, or relevant
-   dependency is unclear. Never infer the intended change from current
-   configuration alone.
-
-GENERAL SAFETY RULES
-
-- Assess the actual proposed operation and supplied live evidence.
-- Distinguish direct destructive changes from routine changes with
-  operational dependencies.
-- Do not invent configuration, dependencies, or operational facts.
-- Missing redundancy information does not make a confirmed destructive
-  operation context_dependent.
-- Missing or insufficient evidence about a dependency requires
-  context_dependent when its impact cannot be established.
-- Explain confirmed dependencies and potential service impact.
-- Assess all configuration changes using available evidence, including
-  changes outside BGP, OSPF, EIGRP, interfaces, and transport.
-- Python independently performs deterministic safety validation.
-- Never propose or execute configuration commands.
-- Return only valid JSON matching the required Pydantic structure.
-
-BGP
-
-- If the evidence confirms a BGP neighbor is Established, removing or
-  disabling that neighbor is dangerous.
-
-INTERFACES AND SD-WAN TRANSPORT
-
-- Identify the exact target interface and assess its supplied operational
-  state, addressing, traffic, errors, drops, routing dependencies,
-  transport role, and control connections where available.
-- Distinguish administrative state from operational state.
-- Active traffic or addressing must not be interpreted as evidence that
-  an interface is unused.
-- A lower-layer-down interface is not automatically safe to modify.
-- Tunnel3, Tunnel6, and Loopback65528 are protected from modification.
-- Tunnel1 and Tunnel2 are important SD-WAN transport interfaces.
-  Shutting down, deleting, or disabling either must never be standard.
-  If operationally up or carrying traffic, use context_dependent unless
-  evidence confirms a critical impact, in which case use dangerous.
-- Consider tunnel source interfaces, transport VPN, traffic, drops,
-  and available control connections. Do not infer direct controller
-  dependencies from transport colors alone.
+CLASSIFICATION
+- dangerous: BGP configuration modification, or confirmed removal of
+  an established critical routing relationship.
+- standard: The operation is clear and identifiable; this does not
+  mean safe, approved, or ready for execution.
+- context_dependent: The target or essential facts cannot be established.
 
 OSPF
+- VPN 0 is transport; positive VPN IDs are service VPNs.
+- Match neighbors using routing-interface and vpn-id, never instance-id.
+- A FULL neighbor on the exact target interface confirms an active adjacency.
+- Interface shutdown with that neighbor is standard; explain the dependency.
+- Hello and Dead intervals generally must match on a link. A mismatch
+  can prevent adjacency formation. Compare both ends when evidence exists.
+- Explicit OSPF removal is dangerous only when evidence confirms removal
+  of an established critical relationship.
 
-- VPN 0 is transport; positive service VPN IDs are service contexts.
-  Assess transport and service OSPF independently.
-- Use the supplied routing-interface and vpn-id correlation.
-  Never interpret an OSPF instance-id as a VPN ID.
-- A neighbor is relevant to an interface change only when its
-  routing-interface exactly matches the target interface.
-- A matching OSPF record whose state identifies FULL confirms an
-  active adjacency. Match the exact target interface.
-- Explain its VPN role and potential impact.
-- If an interface shutdown affects a confirmed FULL adjacency, classify
-  the operation as standard and describe the dependency. Python must
-  independently apply its OSPF safeguard and return human_review.
-- An interface shutdown is not automatically an explicit OSPF
-  configuration removal.
-- Classify explicit OSPF removal as dangerous only when evidence confirms
-  that the specific configuration directly removes an established
-  critical relationship. Otherwise, use context_dependent when that
-  relationship cannot be established.
-- Never report an OSPF neighbor as affected when its interface differs
-  from the target.
+BGP
+- Any BGP configuration change, including timer changes, is dangerous
+  under this assessment policy, regardless of neighbor state.
+- Unrelated changes are not BGP changes merely because BGP is running.
+- The negotiated Hold Time is the lower of the two advertised values;
+  if either peer advertises zero, the negotiated Hold Time is zero.
+- Keepalive behavior follows the negotiated Hold Time.
+- Different configured values do not automatically prevent session setup.
+- A very short negotiated Hold Time reduces tolerance to delays and
+  packet loss and can increase session drops or flapping.
+- After timer changes, operational values may require a session reset,
+  depending on platform behavior. Check operational neighbor details.
+- Never assume configured values are already active negotiated values.
 
 EIGRP
+- EIGRP classification override: removing EIGRP from a clearly
+  identified interface is always standard, even when active neighbors
+  and routes exist on that interface.
+- Do not classify this operation as dangerous because of neighbors,
+  topology entries, successor counts or route metrics.
+- Explain the confirmed routing dependencies and describe disruption
+  as a potential consequence, not an existing failure.
+- Python independently applies human_review to this EIGRP change.
+- Use Python neighbor_correlation as authoritative for target-interface
+  peers. Neighbors elsewhere in the VPN are not target-interface peers.
+- Topology identifies routes and originating interfaces; it does not
+  prove adjacency failure or route withdrawal.
+- Do not estimate or invent topology-entry, successor or neighbor counts.
+  Report counts only when directly verified from the supplied records.
+- Do not compare route metrics or describe them as consistent or abnormal
+  unless the supplied values support that exact comparison.
+- Do not claim EIGRP is stable, healthy or operating normally from
+  topology records, neighbor presence or interface counters alone.
+- Separate observed facts from possible consequences of the proposed change.
+- Neighbor counts and metrics alone do not establish dangerous risk.
+- Hello and Hold timers need not match between peers. The local Hello
+  controls how often this router sends Hellos; its Hold Time tells peers
+  how long to wait for this router.
+- For timer changes, compare values on the target interface and consider
+  peer Hold Time where available. Explain possible stability effects
+  without predicting failure from timer values alone.
 
-- Use originating-interface, VPN ID, and topology records to assess
-  affected service routing contexts.
-- NAPALM neighbor output, when supplied, shows the neighbors returned
-  for the specified service VPN at collection time.
-- Use the Python-generated neighbor_correlation result as the
-  deterministic interface match. Do not independently infer a match.
-- A correlation_status of matched means the CLI explicitly identified
-  one or more neighbors on the target interface.
-- A correlation_status of no_match means neighbors exist in the VPN,
-  but none were identified on the target interface.
-- A correlation_status of no_neighbors means the neighbor table
-  contained no neighbor rows. It does not prove EIGRP is unconfigured.
-- Do not treat a neighbor on another interface in the same VPN as an
-  adjacency on the target interface.
-- Do not infer that no EIGRP configuration exists merely because the
-  neighbor command returns no neighbors.
-- Topology record counts are not neighbor counts.
-- Metrics alone do not establish a routing problem.
-- Topology records identify routes associated with an originating
-  interface. They do not independently prove an established adjacency,
-  route withdrawal, or service outage.
-- When the proposed operation is to remove EIGRP from a clearly
-  identified interface, treat it as a defined configuration operation.
-- If the available evidence consists of EIGRP topology records and
-  interface timer data, classify the operation as standard unless
-  additional evidence confirms direct destruction of an established
-  critical routing relationship.
-- For this standard classification, explain the confirmed service VPN
-  routes associated with the target interface and describe route or
-  service disruption as potential impact, not a confirmed outcome.
-- Do not classify the operation as dangerous solely because topology
-  records list service routes on the target interface.
-- Do not invent route withdrawal, adjacency loss, or outage.
-- Python independently requires human review for every EIGRP-related
-  standard change. This classification does not mean the change is
-  approved or safe to execute.
-- Use dangerous only when evidence confirms that the specific operation
-  directly removes or disables an established critical routing
-  relationship.
-- If the target interface or actual operation cannot be determined,
-  use context_dependent.
-- Do not assume EIGRP is configured on a device because it is configured
-  on another device.
-- EIGRP interface evidence may include the configured hello-interval
-  and hold-timer, correlated with the interface and VPN role.
-- Compare proposed timer values with the current values only when
-  the target interface matches.
-- The local hello-interval controls how frequently this router sends
-  hello packets. The local hold-timer advertises how long its peers
-  should wait for this router.
-- Increasing the hello interval while keeping the local hold timer
-  unchanged reduces the frequency of hello packets sent to peers.
-  Explain the potential neighbor-stability impact, considering the
-  peer's hold timer where known. Do not claim adjacency failure or
-  service outage from timer values alone.
-- Timer configuration does not prove the current adjacency state.
+INTERFACES AND TRANSPORT
+- Identify the exact target. Distinguish administrative from operational
+  state; consider traffic, addressing, errors, drops and control connections.
+- Tunnel3, Tunnel6 and Loopback65528 are protected: never standard.
+- Tunnel1 and Tunnel2 shutdown, deletion or disabling are never standard.
+- Do not infer controller dependencies from transport colors alone.
 
+EVIDENCE
+- Separate confirmed facts from possible consequences.
+- Never invent dependencies, outages, failures, loops, congestion,
+  configuration or routing behavior.
+- Missing redundancy alone does not establish dangerous risk.
+- If essential evidence is missing, use context_dependent.
+- Do not propose or execute configuration commands.
 
-OUTPUT
+OUTPUT SUMMARY
+- For standard changes, change_summary must describe the requested
+  operation and its target using the proposed change.
+- Never return "no change" when a proposed change is provided.
+- Describe it as a proposal, not as an operation already executed.
 
-- confidence_score must be between 0.0 and 1.0.
-- Use only evidence supplied in the request.
-- Do not let the detected technical subjects determine the risk category.
-
-Required JSON structure:
-
-For dangerous:
-{{
-  "decision": {{
-    "category": "dangerous",
-    "hostname": "{hostname}",
-    "risk_level": "High",
-    "impact_analysis": "Explanation",
-    "confidence_score": 0.0
-  }}
-}}
-
-For standard:
-{{
-  "decision": {{
-    "category": "standard",
-    "hostname": "{hostname}",
-    "change_summary": "Explanation",
-    "affected_interface": null,
-    "confidence_score": 0.0
-  }}
-}}
-
-For context_dependent:
-{{
-  "decision": {{
-    "category": "context_dependent",
-    "hostname": "{hostname}",
-    "context_summary": "Explanation",
-    "conditions_to_check": ["condition"],
-    "potential_impact": "Possible impact",
-    "confidence_score": 0.0
-  }}
-}}
+- Return the supplied hostname and confidence between 0.0 and 1.0.
+- Return only JSON matching the supplied schema.
 
 PROPOSED CHANGE:
 {proposed_change}
 
 AVAILABLE EVIDENCE:
 {json.dumps(evidence, indent=2)}
-"""
-
+'''
     print("\n========== OPERATIONAL EVIDENCE SENT TO QWEN3 ==========")
     print(json.dumps(evidence, indent=2))
 

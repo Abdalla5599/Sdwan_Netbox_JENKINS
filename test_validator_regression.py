@@ -9,6 +9,7 @@ def run_test(
     expected_action,
     interface,
     decision_type="standard",
+    expected_category=None,
 ):
     if decision_type == "dangerous":
         decision = DangerousConfig(
@@ -35,7 +36,13 @@ def run_test(
         routing_context=routing_context,
     )
 
-    passed = outcome.action == expected_action
+    passed = (
+        outcome.action == expected_action
+        and (
+            expected_category is None
+            or outcome.category == expected_category
+        )
+    )
     status = "PASS" if passed else "FAIL"
 
     print(f"{status}: {name}")
@@ -184,6 +191,43 @@ results = [
 results.extend(
     run_test(name, change, context, expected, interface, decision_type)
     for name, change, context, expected, interface, decision_type in dangerous_tests
+)
+
+
+bgp_tests = [
+    (
+        "BGP neighbor removal is blocked",
+        "Remove BGP neighbor 172.17.80.2",
+        None, "blocked", None, "dangerous",
+    ),
+    (
+        "BGP remote-as modification is blocked",
+        "Change neighbor 172.17.80.2 remote-as to 65002",
+        None, "blocked", None, "dangerous",
+    ),
+    (
+        "BGP timer modification is blocked",
+        "Change BGP timers to keepalive 10 hold-time 30",
+        None, "blocked", None, "dangerous",
+    ),
+    (
+        "Interface description with BGP mention is not blocked",
+        "Update interface description because BGP is running",
+        None, "ready_for_approval", "GigabitEthernet3", None,
+    ),
+    (
+        "BGP operational status check is not blocked",
+        "Check BGP neighbor state",
+        None, "ready_for_approval", None, None,
+    ),
+]
+
+results.extend(
+    run_test(
+        name, change, context, expected, interface,
+        expected_category=category,
+    )
+    for name, change, context, expected, interface, category in bgp_tests
 )
 
 print(f"\nRegression summary: {sum(results)}/{len(results)} passed")

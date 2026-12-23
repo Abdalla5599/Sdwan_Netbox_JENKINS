@@ -27,7 +27,8 @@ class OllamaClient:
             "options": {
                 "temperature": 0,
                 "seed": 42,
-                "num_ctx": 8192
+                "num_ctx": 4096,
+                "num_predict": 512
             },
             "format": format_schema if format_schema is not None else "json"
         }
@@ -43,5 +44,9 @@ class OllamaClient:
 
         with urllib.request.urlopen(request, timeout=180) as response:
             result = json.loads(response.read().decode("utf-8"))
+
+        print("\n========== OLLAMA TOKEN METRICS ==========")
+        print(f"Prompt tokens: {result.get('prompt_eval_count', 'unavailable')}")
+        print(f"Generated tokens: {result.get('eval_count', 'unavailable')}")
 
         return result["response"]

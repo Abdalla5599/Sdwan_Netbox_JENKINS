@@ -207,6 +207,36 @@ def requires_eigrp_human_review(proposed_change: str) -> bool:
     )
 
 
+
+def requires_bgp_block(proposed_change: str) -> bool:
+    """Block explicit modifications to BGP configuration."""
+
+    operation = re.compile(
+        r"\b(?:add|configure|change|modify|update|remove|delete|"
+        r"reset|clear|set|replace|activate|deactivate|enable|disable|"
+        r"shutdown)\b",
+        re.IGNORECASE,
+    )
+
+    bgp_config_target = re.compile(
+        r"\b(?:"
+        r"bgp\s+(?:neighbor|peer|configuration|config|settings|timers?|"
+        r"address[- ]family|vpnv4|route[- ]reflector)"
+        r"|(?:neighbor|peer)\b.{0,80}\bremote-as\b"
+        r"|remote-as|vpnv4|route[- ]reflector"
+        r"|timers?\s+bgp|bgp\s+timers?"
+        r")\b",
+        re.IGNORECASE,
+    )
+
+    # Separate independent operations to avoid combining unrelated clauses.
+    clauses = re.split(r"[;\n]", proposed_change)
+
+    return any(
+        operation.search(clause) and bgp_config_target.search(clause)
+        for clause in clauses
+    )
+
 def validate_analysis(result: ConfigAnalysisResult, threshold: float | None = None, proposed_change: str = "", routing_context: dict | None = None,) -> ValidationOutcome:
     """Evaluate an AI assessment without deploying any configuration."""
 
@@ -218,6 +248,20 @@ def validate_analysis(result: ConfigAnalysisResult, threshold: float | None = No
         raise ValueError("The confidence threshold must be between 0 and 1.")
 
     decision = result.decision
+
+    if requires_bgp_block(proposed_change):
+        return ValidationOutcome(
+            action="blocked",
+            hostname=decision.hostname,
+            category="dangerous",
+            confidence_score=decision.confidence_score,
+            threshold=confidence_limit,
+            reason=(
+                "Deterministic safety rule: BGP configuration "
+                "modifications are classified as dangerous and blocked."
+            ),
+        )
+
 
     if targets_other_protected_interface(proposed_change):
         return ValidationOutcome(

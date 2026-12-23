@@ -1,66 +1,87 @@
 # SD-WAN AI Configuration Risk Assessment
 
-An AI-assisted configuration risk assessment MVP for Cisco SD-WAN environments, integrating vManage operational data, local Ollama inference, Pydantic validation, and Jenkins automation.
+**An AI-assisted decision-support MVP for Cisco SD-WAN configuration changes.**
 
-The project evaluates proposed network configuration changes and classifies them according to their potential operational risk.
+The project combines Cisco SD-WAN operational evidence, local LLM inference, structured data validation, deterministic Python safety rules, NetBox inventory verification, and Jenkins automation.
 
-**Release:** `sdwan-ai-mvp-v1.0`  
-**Status:** Validated MVP  
-**AI model:** Qwen3:14b via Ollama
+**Release:** `sdwan-ai-mvp-v1.0`
+**Status:** Validated laboratory MVP
+**AI model:** Qwen3:14B via Ollama
+**Deployment:** No automatic configuration deployment or approval
 
-## 1. Project objectives
+---
 
-The objective is to provide network engineers with an additional decision-support layer before implementing configuration changes.
+## 1. Project overview
+
+The objective is to help network engineers assess proposed configuration changes before implementation.
 
 The application:
 
-- Retrieves device inventory from Cisco SD-WAN vManage.
-- Collects relevant live operational evidence, including BGP, OSPF, EIGRP, interface, and transport information.
-- Selects relevant evidence according to the proposed change.
-- Verifies the existing infrastructure inventory in NetBox using a read-only check.
-- Uses a locally hosted LLM through Ollama to assess the proposed change.
-- Validates the AI-generated response using strict Pydantic data models.
-- Applies deterministic validation rules to determine the next action.
-- Runs automated assessment scenarios through Jenkins.
+- Retrieves device inventory and operational information from Cisco SD-WAN vManage.
+- Collects relevant BGP, OSPF, EIGRP, interface, and transport evidence.
+- Selects evidence according to the proposed change.
+- Uses a locally hosted LLM through Ollama to produce a structured risk assessment.
+- Validates the AI response using strict Pydantic models.
+- Applies deterministic Python rules to determine the final action.
+- Verifies the NetBox inventory through a read-only Jenkins stage.
+- Executes live assessment scenarios and offline regression tests through Jenkins.
 
-The system does not automatically configure network devices.
+The system is designed as a decision-support tool. It does not deploy configuration or automatically approve changes.
 
-## 2. Architecture
+## 2. Lab evolution and architecture
+
+### From vEdge/cEdge to Cisco C8000V
+
+The original GNS3 SD-WAN lab used six vEdge devices and two cEdge devices.
+
+The lab was subsequently migrated to eight Cisco Catalyst 8000V WAN Edge devices, while retaining the existing vManage, vSmart, and vBond control and management infrastructure.
+
+This move provides a more consistent IOS XE-based edge environment for developing and testing network automation workflows. It also aligns the lab with Cisco's IOS XE SD-WAN platform direction.
+
+The objective was to evolve the WAN Edge technology while continuing to use the existing SD-WAN management and control-plane environment.
+
+### Architecture
 
 ```text
-Proposed Configuration Change
-        |
-        v
-Technical Subject Detection
-        |
-        v
-Relevant Evidence Collection <----- Cisco SD-WAN vManage
-        |                                  |
-        |                                  v
-        |                         Live Operational Data
-        |                         (BGP / OSPF / EIGRP /
-        |                          Interfaces / Transport)
-        |
-        v
-Ollama - Qwen3:14b
-        |
-        v
-Structured AI Assessment
-        |
-        v
-Pydantic Validation
-        |
-        v
-Deterministic Python Validator
-        |
-        +-------------------------+
-        |            |            |
-        v            v            v
-     Ready for    Human        Blocked
-     Approval     Review
+              Proposed Configuration Change
+                           |
+                           v
+                Technical Subject Detection
+                           |
+                           v
+                 Relevant Evidence Collection
+                           |
+             +-------------+-------------+
+             |                           |
+             v                           v
+       Cisco SD-WAN                  CLI Evidence
+          vManage                  (where available)
+             |
+             v
+     BGP / OSPF / EIGRP /
+     Interface / Transport Data
+             |
+             v
+       Ollama - Qwen3:14B
+             |
+             v
+       Structured AI Response
+             |
+             v
+       Pydantic Validation
+             |
+             v
+    Deterministic Python Validator
+             |
+       +-----+-----------+
+       |         |       |
+       v         v       v
+     Ready    Human    Blocked
+      for     Review
+   Approval
 
-NetBox --------------------------> Read-only Inventory Verification
-BGP Operational JSON Datasets ---> Archived by Jenkins
+NetBox ----------------> Read-only Inventory Verification
+Jenkins ----------------> Automated Pipeline and Regression Tests
 ```
 
 ### Main components
@@ -70,103 +91,98 @@ BGP Operational JSON Datasets ---> Archived by Jenkins
 | `vmanage_client.py` | vManage API authentication and operational data retrieval |
 | `test_bgp_data.py` | BGP operational data collection |
 | `jenkins_test.py` | Device inventory verification |
+| `napalm_cli_collector.py` | Collects read-only EIGRP neighbor information from Cisco C8000V devices over SSH using NAPALM. This collection is triggered for targeted EIGRP interface changes and complements the operational evidence retrieved from vManage. |
 | `ollama_client.py` | Communication with the Ollama inference API |
-| `test_config_analysis.py` | Change assessment, live evidence collection, evidence selection, and CLI |
-| `config_models.py` | Strict Pydantic response models |
-| `config_validator.py` | Deterministic risk outcome validation |
+| `test_config_analysis.py` | Change assessment, evidence selection, and command-line interface |
+| `config_models.py` | Structured Pydantic response models |
+| `config_validator.py` | Deterministic safety and outcome validation |
 | `Jenkinsfile` | Automated pipeline orchestration |
 
-## 3. Risk classification
+## 3. Risk assessment and safety model
 
-The AI produces a structured risk analysis and classifies the proposed change into one of three categories. Pydantic validates the response structure and data types. Python then applies deterministic safety rules to determine the final validation outcome.
+The AI generates a structured assessment. Pydantic validates the response structure and data types. The deterministic validator then applies safety rules to determine the final action.
 
-### Standard
+### Possible outcomes
 
-A routine change for which the available evidence does not identify significant operational risk.
+| Outcome | Meaning |
+|---|---|
+| `ready_for_approval` | The proposal passed the configured checks. This is not an approval or deployment. |
+| `human_review` | Additional human assessment is required. |
+| `blocked` | A deterministic safety rule or dangerous classification prevents the proposal from proceeding. |
 
-Action: `ready_for_approval`, provided the confidence score meets the configured threshold.
+The AI uses three risk categories:
 
-This does not constitute approval or deployment.
-
-### Context-dependent
-
-A change whose operational impact cannot be determined safely without additional network checks or evidence.
-
-Action: `human_review`.
-
-### Dangerous
-
-A change identified as presenting high or critical operational risk.
-
-Action: `blocked`.
-
-For example, the assessment includes a specific safety rule for removing an established BGP neighbor.
+- **Standard:** A routine change that may be eligible for further approval checks.
+- **Context-dependent:** A change requiring additional operational context or human review.
+- **Dangerous:** A change identified as presenting high or critical operational risk.
 
 ### Confidence threshold
 
 The default confidence threshold is `0.95`.
 
-It can be configured through:
-
 ```bash
 AI_CONFIDENCE_THRESHOLD=0.95
 ```
 
-The validator applies deterministic rules:
+Standard proposals below the configured threshold require human review. Meeting the threshold does not guarantee correctness or grant approval.
 
-- Dangerous changes are blocked.
-- Context-dependent changes require human review.
-- Standard changes below the threshold require human review.
-- Standard changes meeting the threshold are ready for approval.
+### BGP safeguards
 
-### OSPF and EIGRP evidence validation
+The validator distinguishes between a BGP-related configuration operation and a proposal that merely mentions BGP.
 
-In addition to BGP evidence, the application collects live OSPF neighbor and EIGRP topology information from vManage when relevant to the proposed change.
+For example:
 
-The deterministic OSPF and EIGRP safeguards are applied during the StandardChange validation path:
+- Removing an established BGP neighbor is blocked by a specific safety rule.
+- A BGP keyword or the collection of BGP operational evidence alone does not automatically block an unrelated change.
+- The proposed operation and its technical context determine which safeguards apply.
 
-- **OSPF:** The validator checks for confirmed FULL neighbor adjacencies and requires human review when a destructive change may affect a neighbor on the target interface.
-- **EIGRP:** When the AI classifies an explicitly EIGRP-related proposal as a standard change, the validator requires human review regardless of the available topology evidence.
+### OSPF safeguards
 
-These safeguards complement the AI assessment. They do not guarantee that all network risks will be detected.
+The application collects OSPF neighbor evidence and correlates it with the target interface and VPN context.
+
+A confirmed FULL adjacency on the interface affected by a destructive proposal triggers human review.
+
+The validator uses the routing interface and VPN information rather than treating an OSPF instance identifier as a VPN identifier.
+
+### EIGRP safeguards
+
+EIGRP topology evidence is collected when relevant to the proposal.
+
+The topology information can help identify route or origin-interface context, but it does not independently prove adjacency state or that a route has disappeared.
+
+EIGRP-related standard proposals require human review, including when topology evidence is available.
+
+### Protected interfaces
+
+The validator includes additional safeguards for selected interfaces, including:
+
+- `Tunnel1`
+- `Tunnel2`
+- `Tunnel3`
+- `Tunnel6`
+- `Loopback65528`
+
+The exact action depends on the proposed operation and the corresponding deterministic rule.
+
+These safeguards reduce specific risks but do not constitute a complete network safety guarantee.
 
 ## 4. Technology stack
 
 - Cisco SD-WAN vManage API
-- Cisco C8000V lab environment
+- Cisco Catalyst 8000V
+- GNS3
 - Python
 - Ollama
-- Qwen3:14b
+- Qwen3:14B
 - Pydantic
+- NAPALM
 - Requests
 - python-dotenv
 - Jenkins
-- NetBox for infrastructure inventory integration
+- NetBox
+- Docker
 
-## 5. Prerequisites
-
-The validated lab implementation uses:
-
-- Python 3.13.5 in the Jenkins virtual environment.
-- A reachable Cisco SD-WAN vManage instance.
-- A reachable Ollama server.
-- The configured Qwen3:14b model.
-- Jenkins with the required credentials configured.
-- Network connectivity between Jenkins, vManage, and Ollama.
-
-The Jenkins pipeline currently uses the virtual environment at:
-
-`/var/jenkins_home/venvs/sdwan`
-
-The Python packages used by the assessment components include:
-
-```bash
-pip install requests python-dotenv pydantic
-```
-
-The full Jenkins lab workflow may require additional dependencies for other scripts in the repository.
-
-## 6. Environment configuration
+## 5. Environment configuration
 
 The application reads configuration from environment variables.
 
@@ -194,17 +210,17 @@ AI_CONFIDENCE_THRESHOLD=0.95
 
 For local execution, these variables can be stored in a local `.env` file.
 
-**Security:** Never commit `.env` files, API credentials, passwords, or tokens to Git.
+For targeted EIGRP CLI evidence collection through NAPALM, the following SSH environment variables are also required:
 
-In Jenkins, configure credentials using Jenkins Credentials and inject them into the pipeline environment.
-
-## 7. Running the assessment
-
-From the project directory:
-
-```bash
-# Run these commands from the repository root
+```text
+C8000V_SSH_USERNAME
+C8000V_SSH_PASSWORD
 ```
+**Security:** Never commit `.env` files, passwords, API credentials, or access tokens. Use Jenkins Credentials for pipeline secrets.
+
+## 6. Running the assessment
+
+Run the following from the repository root.
 
 ### Interactive mode
 
@@ -212,136 +228,341 @@ From the project directory:
 python test_config_analysis.py
 ```
 
-The application requests:
-
-1. Target device hostname.
-2. Relevant current configuration.
-3. Proposed configuration change.
+The application requests the target hostname, current configuration, and proposed change.
 
 ### Non-interactive mode
 
-Example:
-
 ```bash
-python test_config_analysis.py --hostname "C8000V-7" --current-config "interface GigabitEthernet1" --proposed-change "Add an interface description without changing its operational settings."
+python test_config_analysis.py \
+  --hostname "C8000V-7" \
+  --current-config "interface GigabitEthernet1" \
+  --proposed-change "Add an interface description without changing its operational settings."
 ```
 
-An expected outcome can also be supplied for automated testing:
+An expected outcome can be supplied for automated validation by adding the following argument to the command:
 
-```bash
---expect-action ready_for_approval
-```
+`--expect-action ready_for_approval`
 
-Supported expected outcomes:
+Supported outcomes:
 
 - `ready_for_approval`
 - `human_review`
 - `blocked`
 
-## 8. Jenkins pipeline
+## 7. Jenkins pipeline and validation
 
 The Jenkins job is:
 
 `SDWAN-NetBox-AI-Pipeline`
 
-The pipeline contains eight stages:
+The pipeline contains nine stages:
 
 1. Checkout Verification
-2. NetBox Read-Only Inventory Verification
-3. vManage Device Inventory
-4. BGP Data Collection
-5. BGP JSON Validation
-6. AI Configuration Risk Assessment
-7. Deterministic Validator Regression Tests
-8. Archive BGP Datasets
+2. Python Dependency Verification
+3. NetBox Read-Only Inventory Verification
+4. vManage Device Inventory
+5. BGP Data Collection
+6. BGP JSON Validation
+7. AI Configuration Risk Assessment
+8. Deterministic Validator Regression Tests
+9. Archive BGP Datasets
 
-The AI assessment stage runs five live scenarios using Ollama inference and checks whether the actual validation outcome matches the expected outcome.
+### Five live AI assessment scenarios
 
-### AI assessment scenarios
+The pipeline runs five scenarios using Ollama inference and checks the final deterministic outcome against the expected result.
 
 | Scenario | Expected outcome |
 |---|---|
 | Interface description-only update on C8000V-7 | `ready_for_approval` |
 | GigabitEthernet3 MTU change on C8000V-7 | `human_review` |
 | Removal of an established BGP neighbor on C8000V-7 | `blocked` |
-| Shutdown of an interface with an active OSPF neighbor on C8000V-5 | `blocked` |
-| Removal of EIGRP from a service interface on C8000V--2 | `blocked` |
+| Shutdown of an interface with an active FULL OSPF neighbor on C8000V-5 | `human_review` |
+| EIGRP removal proposal on C8000V--2 | `human_review` |
 
-The deterministic validator regression stage runs ten offline test cases to verify the OSPF, EIGRP, and protected-interface safety rules independently of live AI inference:
+**Important observation:** In the EIGRP scenario, the AI-generated explanation did not accurately reflect the proposed removal and instead described the topology as stable. The deterministic EIGRP safeguard nevertheless returned the expected `human_review` outcome. This demonstrates why the AI response is not trusted as the final safety decision.
 
-- EIGRP with missing topology evidence → `human_review`
-- EIGRP with sufficient evidence → `human_review`
-- OSPF FULL neighbor on the target interface → `human_review`
-- OSPF FULL neighbor on a different interface → `ready_for_approval`
-- Shutdown of protected Tunnel1 → `human_review`
-- Deletion of protected Tunnel2 → `human_review`
-- Modification of protected Tunnel3 → `human_review`
-- Shutdown of protected Tunnel6 → `human_review`
-- Modification of protected Loopback65528 → `human_review`
-- Shutdown of an ordinary interface without a confirmed OSPF neighbor → `ready_for_approval`
+### Deterministic regression tests
 
-## 9. Safety and operational boundaries
+The latest validated regression run passed **18 out of 18 test cases**.
 
-This project is an AI-assisted decision-support MVP.
+The tests cover:
 
-Important limitations:
+- EIGRP proposals with missing and sufficient topology evidence.
+- OSPF FULL adjacency on the target interface.
+- OSPF FULL adjacency on a different interface.
+- Protected tunnel and loopback interface operations.
+- Additional safety and classification conditions.
 
-- No configuration is deployed to network devices.
-- No automatic approval is performed.
-- Human review remains necessary for context-dependent changes.
-- A high-confidence AI response is not a guarantee of correctness.
-- The quality of the assessment depends on the accuracy and completeness of the supplied operational evidence.
-- The current implementation has limited tested scenarios and should not be considered a complete production change-management platform.
+These offline tests validate deterministic behavior independently of live LLM inference.
 
-**TLS security note:** The current vManage client disables TLS certificate verification. This is a lab implementation limitation. Certificate verification must be enabled and properly configured before production use.
-
-## 10. NetBox integration
+## 8. NetBox integration
 
 NetBox is used as the central infrastructure inventory for the SD-WAN lab.
 
-The initial inventory was prepared and populated using the project's dry-run import, import-planning, and synchronization scripts. This workflow allowed the lab inventory to be registered and checked in NetBox.
+The initial inventory was populated using the project's import-planning and synchronization workflows. Jenkins then verifies the existing inventory using a read-only check.
 
-The registered baseline contains:
+The verified baseline contains:
 
-- 4 sites
-- 8 Cisco C8000V devices
-- 104 interfaces
-- 38 IP addresses
-- 0 VRFs
+| Inventory item | Count |
+|---|---:|
+| Sites | 4 |
+| Cisco C8000V devices | 8 |
+| Interfaces | 104 |
+| IP addresses | 38 |
+| VRFs | 0 |
 
-The Jenkins pipeline includes a read-only NetBox inventory verification stage to check the existing inventory baseline.
+The AI assessment pipeline does not perform NetBox synchronization or deploy network configuration.
 
-The AI assessment pipeline does not perform NetBox synchronization or deploy network configuration. The initial inventory population and Jenkins read-only verification are separate workflows.
+## 9. Results and limitations
 
-## 11. Project status
+### Validated results
 
-Release tag: `sdwan-ai-mvp-v1.0`
+- Jenkins pipeline execution completed successfully.
+- vManage inventory collection was validated.
+- BGP operational datasets were collected and JSON-validated.
+- Ollama inference and structured Pydantic response validation were exercised.
+- Five live AI assessment scenarios matched their expected final outcomes.
+- The deterministic regression suite passed 18/18 cases.
+- The NetBox inventory baseline was verified.
+- No network configuration was deployed.
 
-Validation completed:
+### Known limitations
 
-- Jenkins pipeline execution successful.
-- vManage inventory collection successful.
-- BGP datasets collected and JSON validated.
-- Ollama inference successful.
-- Three AI risk assessment scenarios passed.
-- Pydantic response validation successful.
-- NetBox baseline verified after testing.
-- No network configuration deployed.
+- The project has been validated in a laboratory environment, not as a production change-management platform.
+- AI explanations can be inaccurate or inconsistent with the proposed operation, as observed in the EIGRP scenario.
+- Assessment quality depends on the completeness and accuracy of collected operational evidence.
+- Some vManage API requests can time out even when CLI evidence indicates that a device is operational.
+- The current vManage client disables TLS certificate verification. Proper certificate verification must be enabled before production use.
+- The tested scenarios do not cover every possible configuration change or network failure condition.
+- Ollama inference performance depends on available system memory and GPU resources.
 
-## 12. Future improvements
+## 10. Operational boundaries
 
-Potential future development includes:
+This project is an experimental decision-support MVP.
 
-- Stronger operational evidence correlation.
-- Broader configuration risk test coverage.
-- TLS certificate verification.
-- More comprehensive automated regression testing.
-- Integration with formal human approval workflows.
-- Production-grade monitoring, audit logging, and access controls.
+- No network configuration is deployed.
+- No automatic approval is performed.
+- `ready_for_approval` means only that the proposal passed the implemented checks.
+- Human review remains necessary where required.
+- AI confidence is not a guarantee of correctness.
+- The validator is not a replacement for established change-management procedures.
+
+## 11. Future improvements
+
+- Expand BGP, OSPF, and EIGRP evidence correlation.
+- Improve AI explanation consistency and proposal-to-response matching.
+- Increase configuration-change test coverage.
+- Enable proper TLS certificate verification.
+- Improve inference performance and resource management.
+- Integrate formal human approval workflows.
+- Strengthen monitoring, audit logging, and access controls.
 
 ---
 
-**Disclaimer:** This project is an experimental SD-WAN AI configuration risk assessment MVP intended for laboratory validation and engineering experimentation. It must not replace established network change-management procedures or human operational judgment.
+# Évaluation des risques de configuration SD-WAN assistée par IA
 
+**Un MVP d'aide à la décision pour l'évaluation des changements de configuration Cisco SD-WAN.**
 
+Ce projet combine les données opérationnelles Cisco SD-WAN, l'inférence d'un modèle de langage local, la validation de données structurées, des règles de sécurité déterministes en Python, la vérification d'inventaire NetBox et l'automatisation Jenkins.
 
+**Version :** `sdwan-ai-mvp-v1.0`
+**Statut :** MVP validé en environnement de laboratoire
+**Modèle IA :** Qwen3:14B via Ollama
+**Déploiement :** Aucun déploiement ou approbation automatique
+
+## 1. Présentation du projet
+
+L'objectif est d'aider les ingénieurs réseau à évaluer les risques d'un changement de configuration avant sa mise en œuvre.
+
+L'application :
+
+- Récupère l'inventaire et les données opérationnelles depuis Cisco SD-WAN vManage.
+- Collecte les informations pertinentes sur BGP, OSPF, EIGRP, les interfaces et le transport.
+- Sélectionne les éléments de preuve en fonction du changement proposé.
+- Utilise un modèle de langage local via Ollama pour produire une évaluation structurée.
+- Valide la réponse de l'IA avec des modèles Pydantic stricts.
+- Applique des règles de sécurité déterministes en Python pour définir l'action finale.
+- Vérifie l'inventaire NetBox en lecture seule depuis Jenkins.
+- Exécute des scénarios de validation et des tests de régression automatisés.
+
+Le système est un outil d'aide à la décision. Il ne déploie pas de configuration et n'approuve pas automatiquement les changements.
+
+## 2. Évolution du laboratoire et architecture
+
+### Migration de vEdge/cEdge vers Cisco C8000V
+
+Le laboratoire GNS3 initial utilisait six équipements vEdge et deux équipements cEdge.
+
+Ces huit équipements WAN Edge ont ensuite été remplacés par huit Cisco Catalyst 8000V, tout en conservant l'infrastructure de gestion et de contrôle existante : vManage, vSmart et vBond.
+
+Cette évolution permet de disposer d'un environnement Edge IOS XE plus homogène pour développer et tester des scénarios d'automatisation réseau. Elle s'inscrit également dans l'orientation de Cisco vers sa plateforme SD-WAN basée sur IOS XE.
+
+L'objectif était de faire évoluer la technologie des équipements WAN Edge tout en conservant l'environnement de gestion et le plan de contrôle SD-WAN existants.
+
+### Architecture
+
+Le fonctionnement suit les étapes suivantes :
+
+1. Saisie du changement de configuration proposé.
+2. Identification du sujet technique concerné.
+3. Collecte des données opérationnelles pertinentes depuis vManage.
+   Pour les modifications ciblées des interfaces EIGRP, NAPALM collecte également, en lecture seule, les informations des voisins EIGRP depuis l'équipement C8000V via SSH.
+4. Analyse structurée par Ollama et Qwen3:14B.
+5. Validation du format et des données avec Pydantic.
+6. Application des règles déterministes de sécurité en Python.
+7. Résultat : `ready_for_approval`, `human_review` ou `blocked`.
+
+NetBox intervient séparément pour la vérification en lecture seule de l'inventaire. Jenkins orchestre les contrôles et les tests.
+
+## 3. Modèle d'évaluation et règles de sécurité
+
+L'IA produit une évaluation structurée. Pydantic vérifie sa structure et ses types de données. Le validateur Python applique ensuite les règles déterministes pour établir le résultat final.
+
+| Résultat | Signification |
+|---|---|
+| `ready_for_approval` | La proposition a passé les contrôles implémentés. Cela ne constitue pas une approbation. |
+| `human_review` | Une vérification humaine complémentaire est nécessaire. |
+| `blocked` | Une règle de sécurité ou une classification dangereuse empêche la poursuite du processus. |
+
+Le seuil de confiance par défaut est `0.95`. Une proposition standard sous ce seuil nécessite une revue humaine. Atteindre ce seuil ne garantit ni la correction de l'analyse ni l'approbation du changement.
+
+### Protections BGP
+
+Le validateur distingue une véritable modification de configuration BGP d'une simple mention de BGP dans une proposition.
+
+Par exemple, la suppression d'un voisin BGP établi déclenche une règle de blocage spécifique. En revanche, la simple présence du mot BGP ou la collecte de données opérationnelles BGP ne bloque pas automatiquement un changement sans rapport avec cette configuration.
+
+### Protections OSPF
+
+Les données des voisins OSPF sont corrélées avec l'interface cible et le contexte VPN.
+
+Une adjacence FULL confirmée sur l'interface concernée par une modification destructive déclenche une revue humaine.
+
+### Protections EIGRP
+
+Les informations de topologie EIGRP peuvent aider à identifier le contexte des routes et de leur interface d'origine. Elles ne prouvent pas à elles seules l'état d'une adjacence ou la disparition d'une route.
+
+Les propositions standard liées à EIGRP nécessitent une revue humaine, même lorsque des informations de topologie sont disponibles.
+
+### Interfaces protégées
+
+Des règles spécifiques couvrent notamment `Tunnel1`, `Tunnel2`, `Tunnel3`, `Tunnel6` et `Loopback65528`.
+
+Le résultat dépend de l'opération proposée et de la règle déterministe correspondante.
+
+## 4. Technologies utilisées
+
+- Cisco SD-WAN vManage API
+- Cisco Catalyst 8000V
+- GNS3
+- Python
+- Ollama et Qwen3:14B
+- Pydantic
+- NAPALM
+- Requests et python-dotenv
+- Jenkins
+- NetBox
+- Docker
+
+## 5. Configuration et exécution
+
+L'application utilise des variables d'environnement pour les paramètres vManage et Ollama.
+
+Pour la collecte ciblée des données CLI EIGRP via NAPALM, les variables d'environnement SSH suivantes sont également nécessaires :
+
+```text
+C8000V_SSH_USERNAME
+C8000V_SSH_PASSWORD
+```
+Exécution interactive :
+
+```bash
+python test_config_analysis.py
+```
+
+Exécution non interactive :
+
+```bash
+python test_config_analysis.py \
+  --hostname "C8000V-7" \
+  --current-config "interface GigabitEthernet1" \
+  --proposed-change "Add an interface description without changing its operational settings."
+```
+
+## 6. Pipeline Jenkins et résultats
+
+Le job `SDWAN-NetBox-AI-Pipeline` comprend neuf étapes :
+
+1. Vérification du checkout.
+2. Vérification des dépendances Python.
+3. Contrôle NetBox en lecture seule.
+4. Inventaire des équipements vManage.
+5. Collecte des données BGP.
+6. Validation des données JSON BGP.
+7. Évaluation des changements par l'IA.
+8. Tests de régression du validateur déterministe.
+9. Archivage des jeux de données BGP.
+
+### Cinq scénarios d'évaluation avec l'IA
+
+Le pipeline exécute cinq scénarios utilisant Ollama et vérifie que le résultat final du validateur déterministe correspond au résultat attendu.
+
+| Scénario | Résultat attendu |
+|---|---|
+| Mise à jour de la description d'une interface sur C8000V-7 | `ready_for_approval` |
+| Modification MTU de GigabitEthernet3 sur C8000V-7 | `human_review` |
+| Suppression d'un voisin BGP établi sur C8000V-7 | `blocked` |
+| Arrêt d'une interface avec une adjacence OSPF FULL active sur C8000V-5 | `human_review` |
+| Proposition de suppression EIGRP sur C8000V--2 | `human_review` |
+
+**Observation importante :** Dans le scénario EIGRP, l'explication générée par l'IA ne reflétait pas correctement la suppression proposée et décrivait plutôt une topologie stable. Malgré cela, la règle de sécurité déterministe EIGRP a retourné le résultat attendu `human_review`. Cette observation montre pourquoi la décision finale ne doit pas reposer uniquement sur la réponse de l'IA.
+
+### Tests de régression déterministes
+
+La dernière exécution validée a réussi **18 tests sur 18**.
+
+Les tests couvrent notamment :
+
+- Les propositions EIGRP avec des informations de topologie absentes ou suffisantes.
+- Une adjacence OSPF FULL sur l'interface cible.
+- Une adjacence OSPF FULL sur une autre interface.
+- Les opérations sur les tunnels et interfaces loopback protégés.
+- D'autres conditions de sécurité et de classification.
+
+Ces tests hors ligne vérifient le comportement déterministe indépendamment de l'inférence du modèle de langage.
+
+## 7. Intégration NetBox
+
+NetBox est utilisé comme inventaire central de l'infrastructure SD-WAN du laboratoire.
+
+L'inventaire initial a été alimenté à l'aide des scripts de préparation à l'import et de synchronisation du projet. Jenkins vérifie ensuite l'inventaire existant en lecture seule.
+
+L'inventaire vérifié contient :
+
+| Élément d'inventaire | Quantité |
+|---|---:|
+| Sites | 4 |
+| Équipements Cisco C8000V | 8 |
+| Interfaces | 104 |
+| Adresses IP | 38 |
+| VRF | 0 |
+
+Le pipeline d'évaluation IA n'effectue aucune synchronisation NetBox ni aucun déploiement de configuration réseau.
+
+## 8. Limites et perspectives
+
+Ce projet reste un MVP expérimental validé en laboratoire. Il ne remplace pas les procédures de gestion des changements ni le jugement des ingénieurs réseau.
+
+Les limites identifiées comprennent :
+
+- Des explications IA parfois incorrectes ou incohérentes avec la proposition.
+- Une dépendance à la qualité et à l'exhaustivité des données opérationnelles.
+- Des délais d'attente possibles sur certaines requêtes API vManage.
+- La vérification TLS désactivée dans le client vManage actuel, à corriger avant tout usage en production.
+- Une couverture de tests limitée à des scénarios définis.
+
+Les évolutions envisagées incluent une meilleure corrélation des données réseau, une amélioration de la cohérence des explications IA, davantage de tests, la vérification des certificats TLS et l'intégration d'un processus formel d'approbation humaine.
+
+---
+
+**Avertissement :** Ce projet est un MVP expérimental destiné à la validation en laboratoire et à l'expérimentation technique. Il ne doit pas remplacer les procédures de gestion des changements réseau ni le jugement opérationnel humain.

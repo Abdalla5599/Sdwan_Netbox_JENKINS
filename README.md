@@ -374,7 +374,18 @@ This project is an experimental decision-support MVP.
 - Integrate formal human approval workflows.
 - Strengthen monitoring, audit logging, and access controls.
 
+
+## Copyright
+
+
+© 2026 [Abdal Razzak Mahfouz]. All rights reserved.
+
+
+This project is shared publicly for learning, demonstration and professional portfolio purposes. The original source code remains the property of its author. For permissions beyond viewing and forking through GitHub, please contact the author.
+
+
 ---
+
 
 # Évaluation des risques de configuration SD-WAN assistée par IA
 
@@ -600,3 +611,11 @@ Les évolutions envisagées incluent une meilleure corrélation des données ré
 ---
 
 **Avertissement :** Ce projet est un MVP expérimental destiné à la validation en laboratoire et à l'expérimentation technique. Il ne doit pas remplacer les procédures de gestion des changements réseau ni le jugement opérationnel humain.
+
+
+
+## Droits d'auteur
+
+© 2026 [Abdal Razzak Mahfouz]. Tous droits réservés.
+
+Ce projet est partagé publiquement à des fins d'apprentissage, de démonstration et de portfolio professionnel. Le code source original reste la propriété de son auteur. Pour toute autorisation allant au-delà de la consultation et du fork sur GitHub, veuillez contacter l'auteur.
